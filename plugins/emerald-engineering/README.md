@@ -22,7 +22,7 @@ Use the skill names directly in a Claude Code session:
 - /emerald-convert-app
 - /emerald-team-handoff
 
-The master skill routes requests to specialist skills and the existing skills/blood/SKILL.md language workflow. The plugin does not replace upstream compiler documentation. TXF authority and token-pack version distinctions are documented in ../../docs/brand/TXF.md. Quiet Precision review findings and the proposed first-run study live in ../../docs/reviews/quiet-precision/.
+The master skill routes requests to Create, Convert, or Resume and the existing skills/blood/SKILL.md language workflow. It uses the shared states Discovered, Planned, Delegated, Implemented, Verified, Blocked, and Accepted. The plugin does not replace upstream compiler documentation. TXF authority and token-pack version distinctions are documented in ../../docs/brand/TXF.md. Quiet Precision review findings and the proposed first-run study live in ../../docs/reviews/quiet-precision/.
 
 ## Operating model
 
