@@ -66,6 +66,10 @@ Retired palette values are prohibited. Do not substitute generic neon green, min
 
 Emerald's identity must not erase provenance. Retain upstream source assets and notices where required. Replace Blood-facing product presentation only where it is THOX-owned and does not misrepresent upstream authorship. Do not alter compiler semantics merely to change branding.
 
+## Emerald component variant
+
+Emerald implements a consumer-side TXF 5.1 software profile with reusable semantic tokens and components. See [the component API](./TXF-COMPONENTS.md) and [the Quiet Precision software specification](./EMERALD-TXF-QUIET-PRECISION.md). This is an Emerald implementation, not an upstream TXF amendment.
+
 ## Quiet Precision for software
 
 Quiet Precision is applied to Emerald as a software product-experience discipline, not as a hardware styling preset. Follow the seven transferable principles in [docs/PRODUCT_EXPERIENCE.md](../PRODUCT_EXPERIENCE.md): start with a verb, let form teach use, tell the truth at the point of action, spend precision where people encounter it, give every material a reason, make recovery part of the story, and evolve appearance with evidence.
