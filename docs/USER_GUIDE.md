@@ -24,6 +24,10 @@ emerald new PATH [--template cli|api|web|txf|lib] [--name NAME]
 | `txf` | A page built from [TXF Emerald components](../thox/txf/README.md), answered on the server | `http`, `html`, `txf` |
 | `lib` | One function and its test | None |
 
+<img src="previews/web-template.png" alt="The web template: a name field, a green Greet button and the API's answer" width="520">
+
+*The `web` template.*
+
 The package name comes from the folder: `My-App` becomes `my_app`. Pass `--name` to choose another. Emerald refuses a folder that already has files in it.
 
 Run `emerald pkg lock` once in `api`, `web` and `txf` projects before testing. All three listen on this machine only.

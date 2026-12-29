@@ -87,6 +87,10 @@ When Blood publishes a new version, change `0.0.26` in `README.md`, `docs/QUICKS
 
 Commit straight to `dev` with the prefix `emerald:`. Checks run on your machine; Blood's workflows in `.github/` are kept only to make merges easy. Add `[skip ci]` if Actions are ever switched on.
 
+## README graphics
+
+The banner and the `txf-*` screenshots come from the gallery with its sample data. Capture them again when its look changes: 1280 x 440 for `docs/assets/banner-*.png` and 1120 px wide for screens, both at 2x.
+
 ## Known limits
 
 - `convert` reads manifests line by line and misses dependencies computed by code, `setup.py`, Poetry tables, `Gemfile`, Maven, Gradle and SwiftPM.

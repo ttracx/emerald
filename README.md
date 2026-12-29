@@ -1,46 +1,32 @@
 <div align="center">
 
+<a href="#quick-start">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/emerald-dark.svg">
-  <img src="docs/assets/emerald-light.svg" alt="Emerald" width="360">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
+  <img src="docs/assets/banner-light.png" alt="Emerald. Build small, dependable apps with THOX design built in. Your AI. Your Data. Your Rules." width="100%">
 </picture>
+</a>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-05A451)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/ttracx/emerald/dev?color=05A451)](https://github.com/ttracx/emerald/commits/dev)
 [![THOX.ai](https://img.shields.io/badge/THOX.ai-05A451)](https://thox.ai)
+[![TXF 5.1](https://img.shields.io/badge/TXF-5.1-05A451)](docs/brand/TXF.md)
+[![Blood engine 0.0.26](https://img.shields.io/badge/Blood%20engine-0.0.26-3F3F46)](https://github.com/anomalyco/blood)
+[![Tested on Linux x86-64](https://img.shields.io/badge/tested%20on-Linux%20x86--64-3F3F46)](docs/emerald/VALIDATION.md)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-B45309)](#project-status)
 
-**A THOX engineering environment for building dependable applications.**
-
-*Your AI. Your Data. Your Rules.™*
-
-[Quick start](#quick-start) · [Product experience](docs/PRODUCT_EXPERIENCE.md) · [TXF brand system](docs/brand/TXF.md) · [Engineering plugin](plugins/emerald-engineering/) · [Roadmap](docs/EMERALD_ROADMAP.md) · [Upstream Blood](https://github.com/anomalyco/blood)
+[Quick start](#quick-start) · [Components](#txf-emerald-components) · [User guide](docs/USER_GUIDE.md) · [Coding agents](#coding-agents) · [Documentation](#documentation) · [Roadmap](docs/EMERALD_ROADMAP.md)
 
 </div>
+
+Emerald helps people and coding agents build command-line tools, JSON APIs and web apps that compile to one small native program, with tests from the first minute. It is THOX.ai's fork of the [Blood programming language](https://github.com/anomalyco/blood), with project templates, conversion planning, agent handoffs and THOX Experience Fabric (TXF) design added.
 
 > [!WARNING]
 > **Emerald inherits Blood's status: early pre-alpha, not for production.** Its cryptography and TLS are unaudited, and there is no backward compatibility before 1.0.
 
-Emerald is the THOX-branded engineering experience built on the [Blood programming language](https://github.com/anomalyco/blood). It brings application creation, modernization, verification, and coordinated agent work into one deliberate workflow while preserving the upstream compiler, language, license, and technical provenance.
+<img src="docs/previews/txf-review.png" alt="A chat page asking for confirmation before a message goes to a hosted service. It names the service, the text, the reason and how long permission lasts." width="100%">
 
-Emerald is more than a color treatment. Its product experience follows THOX Experience Fabric (TXF) 5.1 and Quiet Precision: make the next action clear, make system state truthful, keep complexity legible, and make recovery part of the workflow.
-
-## What Emerald provides
-
-| Workflow | Outcome |
-|---|---|
-| **Create** | Define the product contract, choose a supported architecture, scaffold a new application, and verify it in vertical slices. |
-| **Convert** | Inventory an existing application, establish behavior and performance baselines, migrate incrementally, and prove parity. |
-| **Coordinate** | Delegate bounded work to specialist agents with explicit ownership, interfaces, acceptance criteria, and evidence. |
-| **Resume** | Continue from a durable handoff that identifies decisions, commits, test results, blockers, and the next owner. |
-| **Verify** | Keep implementation, testing, review, merge, deployment, and acceptance as separate states. |
-
-<img src="docs/previews/web-template.png" alt="The web template: a name field, a green Greet button and the API's answer" width="640">
-
-*The `web` template, as `emerald new` creates it.*
-
-<img src="docs/previews/txf-review.png" alt="A chat page asking for confirmation before a message goes to a hosted service, with Cancel focused" width="640">
-
-*A screen built from [TXF Emerald](thox/txf/README.md), the component library behind the `txf` template.*
+*A screen from the component gallery. Sample data.*
 
 ## Quick start
 
@@ -65,7 +51,9 @@ emerald run -- ada
 
 The [quick start guide](docs/QUICKSTART.md) covers web apps, conversions and Windows.
 
-**With a coding agent, one entry point:** `/emerald`. Describe the outcome, and the lead skill routes it to Create, Convert or Resume. In Claude Code, add the plugin with:
+### Coding agents
+
+There is one entry point: `/emerald`. Describe the outcome, and the lead skill routes it to Create, Convert or Resume. In Claude Code, add the plugin with:
 
 ```text
 /plugin install emerald-engineering --marketplace ttracx/emerald
@@ -85,19 +73,43 @@ Any other agent can read [`plugins/emerald-engineering/skills/emerald/SKILL.md`]
 
 The compiler is still `blood`, source files still end in `.blood`, and settings are still `BLOOD_*`. That keeps Emerald compatible with Blood's compiler releases and packages; the [decision log](docs/emerald/DECISIONS.md) has the reasons.
 
-## THOX experience and brand
+## TXF Emerald components
 
-[TXF Emerald](thox/txf/README.md) is a TXF 5.1 variant written in Emerald: typed components for actions, inputs, status, consent and navigation, in four themes and with no JavaScript. See them all with `blood run gallery.main`.
+About 30 typed components for web screens, in four themes, with no JavaScript. The types hold TXF's rules: a location nobody reported can't be shown as Local, and a control that's off has to say why.
 
-Emerald follows the normative **THOX TXF 5.1** experience standard. The canonical token pack is currently metadata-labeled TXF 5.0, version 0.2.0; that metadata does not supersede the normative TXF 5.1 specification.
+| Files, light theme | Chat, phone | Devices, phone |
+|---|---|---|
+| <img src="docs/previews/txf-files-light.png" alt="A file list where each file shows whether it is kept on this device, on ThoxMini, in a shared Space or in an unknown place" width="520"> | <img src="docs/previews/txf-phone-dark.png" alt="Chat on a phone in the dark theme, with a dock of four places at the bottom" width="180"> | <img src="docs/previews/txf-phone-light.png" alt="Device cards on a phone in the light theme" width="180"> |
 
-- **Primary green:** `#05A451`
-- **Dark interactive accent and focus:** `#37C77A`
-- **Light-mode action:** `#047C3D`
-- **Typography:** Inter and JetBrains Mono
-- **Expression:** neutral, legible surfaces; restrained green for primary actions and selection; semantic status colors only where their meaning is clear.
+```sh
+emerald new my-app --template txf     # start an app that uses them
+blood run gallery.main                # see them all, from this repository
+```
 
-Quiet Precision is applied as a software experience discipline, not as a hardware styling preset. Start with the user’s task, show only supportable state, preserve a clear recovery path, and change visual expression only when it improves recognition or use. Read the [product experience standard](docs/PRODUCT_EXPERIENCE.md) and [TXF mapping](docs/brand/TXF.md).
+The [component guide](thox/txf/README.md) lists each one and how it differs from TXF 5.1. For colours, type and marks, read the [brand mapping](docs/brand/TXF.md) and [product experience standard](docs/PRODUCT_EXPERIENCE.md).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  P[You or a coding agent] --> E[emerald]
+  S[Plugin skills] --> P
+  E -->|new| N[App with tests and a handoff]
+  E -->|convert| C[Inventory and port plan]
+  E -->|check, test, build| B[blood engine]
+  T[TXF Emerald components] --> N
+  N --> B --> O[Native program or WebAssembly]
+```
+
+## Ways of working
+
+| Workflow | Outcome |
+|---|---|
+| **Create** | Define the product contract, choose a supported architecture, scaffold a new application, and verify it in vertical slices. |
+| **Convert** | Inventory an existing application, establish behavior and performance baselines, migrate incrementally, and prove parity. |
+| **Coordinate** | Delegate bounded work to specialist agents with explicit ownership, interfaces, acceptance criteria, and evidence. |
+| **Resume** | Continue from a durable handoff that identifies decisions, commits, test results, blockers, and the next owner. |
+| **Verify** | Keep implementation, testing, review, merge, deployment, and acceptance as separate states. |
 
 ## Engineering principles
 
@@ -110,29 +122,39 @@ Quiet Precision is applied as a software experience discipline, not as a hardwar
 
 ## Project status
 
-The `emerald` command, its five templates, TXF Emerald and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64 and Windows are untested, no complete app has been converted yet, and there is no [release](https://github.com/ttracx/emerald/releases). The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
+The `emerald` command, its five templates, TXF Emerald and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64, Windows, Safari, Firefox and screen readers are untested, and no complete app has been converted yet. The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
 
-The inherited Blood language is **pre-alpha** and may change incompatibly before 1.0. Its ownership checker has known gaps, and inherited cryptography and TLS are unaudited. Do not use those components as production security guarantees. Review the upstream security and release documentation before adopting the toolchain.
+The Blood language's ownership checker has known gaps. Read [its security notes](.github/SECURITY.md) before relying on it.
 
-## Repository guide
+## Repository layout
 
-| Path | Purpose |
+| Path | Contents |
 |---|---|
 | [`apps/emerald/`](apps/emerald/) | The `emerald` command |
 | [`thox/`](thox/README.md) | TXF Emerald components and their gallery |
-| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Lead, create-app, convert-app, and team-handoff skills, plus porter and verifier agents |
-| [`docs/QUICKSTART.md`](docs/QUICKSTART.md), [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing and using `emerald` |
-| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), [`docs/emerald/`](docs/emerald/) | Architecture, upstream syncs, decisions, validation, queue and ecosystem map |
-| [`docs/PRODUCT_EXPERIENCE.md`](docs/PRODUCT_EXPERIENCE.md) | Quiet Precision and TXF software experience requirements |
-| [`docs/brand/TXF.md`](docs/brand/TXF.md) | Emerald brand mapping and token authority |
-| [`docs/reviews/quiet-precision/`](docs/reviews/quiet-precision/) | Source critique and proposed first-run/recovery study |
-| [`docs/EMERALD_ROADMAP.md`](docs/EMERALD_ROADMAP.md) | Phased roadmap and release gates |
-| [`.agents/HANDOFF.md`](.agents/HANDOFF.md) | Durable engineering state and continuation record |
-| [`skills/blood/`](skills/blood/SKILL.md) | Upstream language guidance |
+| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Four skills and two agents for coding agents |
+| [`docs/`](docs/README.md) | Emerald's documentation, then Blood's |
+| `compiler/`, `std/`, `pkg/` | Blood's compiler, standard library and packages |
+| [`skills/blood/`](skills/blood/SKILL.md) | Blood's language guidance for agents |
+
+## Documentation
+
+| Read | For |
+|---|---|
+| [Quick start](docs/QUICKSTART.md) | Installing and making a first app |
+| [User guide](docs/USER_GUIDE.md) | Every command, template and setting |
+| [Component guide](thox/txf/README.md) | Building screens |
+| [Development](docs/DEVELOPMENT.md) | Architecture, tests and syncing with Blood |
+| [Decisions](docs/emerald/DECISIONS.md), [validation](docs/emerald/VALIDATION.md), [queue](docs/emerald/QUEUE.md), [ecosystem map](docs/emerald/ecosystem_map.md) | Why it is this way, what was tested, what's next and what it connects to |
+| [Quiet Precision reviews](docs/reviews/quiet-precision/) | Design critique and a proposed first-run study |
+
+**Releases:** none yet. They will appear on the [releases page](https://github.com/ttracx/emerald/releases).
+
+**Agents picking up work:** start at [`.agents/HANDOFF.md`](.agents/HANDOFF.md).
 
 ## License
 
-[MIT](LICENSE), as Blood is. [NOTICE.md](NOTICE.md) lists what THOX.ai LLC owns and what comes from others. Blood is Anomaly's project; it does not endorse or support Emerald.
+[MIT](LICENSE), as Blood is. Additions are copyright (c) 2026 THOX.ai LLC. [NOTICE.md](NOTICE.md) covers what THOX.ai LLC owns, its reserved marks and third-party licences. Blood is Anomaly's project; it does not endorse or support Emerald.
 
 ## Upstream Blood language documentation
 

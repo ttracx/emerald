@@ -7,7 +7,7 @@ Policy: THOX-REPO-001 v1.0
 
 - Done: `emerald` 0.1.0 (new, convert, handoff, doctor), TXF colours in the UI kit, terminal tokens and engine output, logo and icons, one plugin with four skills and two agents, docs. The workstreams of PR #2 (brand mapping, product experience, plugin) are merged into this
 - Done: TXF Emerald in `thox/txf` (components, four themes, page audit), the gallery, and the `txf` template
-- In progress: nothing
+- In progress: draft pull request #3 (branch `feat/txf-quiet-precision-kit`, another lane) adds TXF components for native windows on `pkg/ui`. At `35a6417` it type-checks and the 77 tests in `pkg/ui/tokens/` pass; nobody has looked at it on screen. It conflicts with `dev` in `README.md` and this file. `thox/txf` covers web pages, so the two do not replace each other
 - Next: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with its fixtures
 
 ## Key files
