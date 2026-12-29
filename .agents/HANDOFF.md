@@ -1,0 +1,69 @@
+# Emerald project handoff
+
+**Status:** Fork identity and agent-engineering foundation in progress.  
+**Repository:** ttracx/emerald  
+**Default branch:** dev  
+**Working branch:** feat/txf-agent-engineering  
+**Upstream:** anomalyco/blood  
+**Primary brand:** THOX TXF 5.0
+
+## Purpose
+
+Emerald is the THOX-branded evolution of the Blood language fork. It retains the upstream compiler foundation and adds a TXF-native developer experience, application creation/conversion workflows, and a disciplined agent-team operating model.
+
+## Verified baseline
+
+- Public repository and fork relationship verified.
+- Repository defaults to dev.
+- Upstream README describes Blood as pre-alpha with breaking changes before 1.0.
+- Upstream AGENTS requires the Blood skill, style guide, and architecture invariants before compiler/language work.
+- Existing CLI and package identity still use blood; Emerald CLI rename is not implemented.
+- Upstream MIT license and notices must be preserved.
+- TXF 5.0 primary green is #05A451; dark accent/focus is #37C77A; light action is #047C3D.
+- Canonical TXF token source: Thox-ai/thox-nicec0re-txf/design/txf-tokens.json.
+- Canonical brand library: ttracx/thox-brand-design-system.
+
+## Workstream ownership
+
+| Workstream | Owner | Status | Output |
+|---|---|---|---|
+| Fork identity / TXF mapping | Lead integrator | In progress | README, brand mapping, Emerald mark |
+| Plugin packaging | Agent tooling engineer | In progress | Claude Code plugin manifest and skills |
+| App creation workflow | Application architect | In progress | emerald-create-app skill |
+| App conversion workflow | Migration architect | In progress | emerald-convert-app skill |
+| Team handoff protocol | Lead / quality engineer | In progress | emerald-team-handoff skill and this file |
+| CLI rename | Compiler/tooling owner | Not started | ADR, implementation, compatibility tests |
+| Full UI rebrand | UI/TXF owner | Not started | TXF tokens and reviewed assets applied to surfaces |
+| Local toolchain setup | Workstation owner | Blocked | Requires approved workstation access and environment inspection |
+
+## Repository rules
+
+- Follow AGENTS.md, skills/blood/SKILL.md, docs/style.md, and docs/invariants.md for Blood code/compiler changes.
+- Do not introduce new shell/Python tooling where the Blood contribution rules prohibit it. Keep CI YAML thin.
+- Do not add duplicate helpers or caches; extend the canonical owner or stop and document the gap.
+- Do not claim production security from the inherited ownership checker, TLS, or cryptography.
+- Keep upstream attribution and third-party notices intact.
+- Use canonical TXF tokens and approved THOX marks.
+- Public publishing and releases remain subject to THOX governance and required approvals.
+
+## Agent operating contract
+
+Lead/integrator owns scope, shared contracts, integration, and acceptance. Specialists receive isolated worktrees/branches and explicit file ownership. No concurrent edits to shared paths. Every agent returns commit IDs, changed paths, exact commands/results, security findings, known gaps, blockers, and next actions. Full schema is in plugins/emerald-engineering/skills/emerald-team-handoff/SKILL.md.
+
+## Validation status
+
+- GitHub repository metadata and existing root files inspected.
+- TXF token values cross-checked against canonical machine-readable source.
+- Plugin manifest and skill workflows authored in the feature branch.
+- Compiler installation, plugin runtime loading, CI, and application smoke tests: not run.
+- Workstation policy/setup endpoint was unavailable during this session; no local installation is claimed.
+
+## Next actions
+
+1. Review feature branch diff and ensure upstream files were not overwritten accidentally.
+2. Validate Claude Code plugin with a compatible runtime.
+3. Add CI checks for plugin manifest and skill frontmatter.
+4. Apply TXF theme tokens to remaining Emerald-facing assets and site/editor surfaces.
+5. Design CLI rename with explicit compatibility and migration plan.
+6. Set up and verify local compiler/toolchain once workstation access is available.
+7. Keep this handoff updated with exact commits, test evidence, and blockers.
