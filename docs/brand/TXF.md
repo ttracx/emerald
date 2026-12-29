@@ -65,3 +65,11 @@ Retired palette values are prohibited. Do not substitute generic neon green, min
 ## Upstream asset replacement
 
 Emerald's identity must not erase provenance. Retain upstream source assets and notices where required. Replace Blood-facing product presentation only where it is THOX-owned and does not misrepresent upstream authorship. Do not alter compiler semantics merely to change branding.
+
+## Quiet Precision for software
+
+Quiet Precision is applied to Emerald as a software product-experience discipline, not as a hardware styling preset. Follow the seven transferable principles in [docs/PRODUCT_EXPERIENCE.md](../PRODUCT_EXPERIENCE.md): start with a verb, let form teach use, tell the truth at the point of action, spend precision where people encounter it, give every material a reason, make recovery part of the story, and evolve appearance with evidence.
+
+For Emerald, this means task-led navigation, visible ownership and workflow state, verifiable claims, accessible controls, explicit failure recovery, and restrained visual expression. Hardware-specific material, finish, enclosure, and fit rules do not apply to software unless a relevant product requirement independently establishes them.
+
+The Emerald mark is a product mark, not the official THOX logo. Use official THOX identity assets only from the canonical brand library and preserve their geometry, clear space, and approved usage.
