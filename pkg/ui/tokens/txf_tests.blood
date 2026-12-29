@@ -38,7 +38,8 @@ test "TXF primary action foreground meets WCAG AA in both modes" {
 
 test "brand accent and semantic status roles remain distinct" {
     let dark = ui.tokens.txf.Mode.Dark
-    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark) == 0x37c77au32
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark) == 0x05a451u32
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Focus, dark) == 0x37c77au32
     assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Warning, dark) == 0xfbbf24u32
     assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, dark) == 0xf87171u32
     assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Success, dark) != ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark)
