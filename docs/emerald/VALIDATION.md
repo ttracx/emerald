@@ -27,6 +27,7 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | `emerald new` for `cli`, `api`, `web`, `lib`, then `check`, `lint`, `test` | All pass |
 | `web` template built, started and used in Chrome | Page loads without script errors; the form shows the API's answer |
 | `emerald convert` on a three-file TypeScript and JavaScript sample | Plan and starter project written; the starter's test passes |
+| `emerald convert` on an app of about 658,000 lines | Inventory of 2,986 files and 252 dependencies in under a second. It counts vendored code, and 232 dependencies needed a person |
 | Engine verbs through `emerald` | Output and exit codes come from `blood` |
 | Fork colours: `pkg/ui`, `apps/bterm`, `pkg/tui`, `compiler/diag` tests | No new failures against unmodified Blood (below) |
 | Engine built from this source with `--dev` | Builds in about 3 minutes and prints the green accent |
@@ -50,7 +51,7 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | TXF Emerald with real devices or services | The gallery uses sample data and sends nothing |
 | Linux arm64, Windows | No machine here |
 | Native TXF components with a keyboard, a screen reader or reduced motion | Only still pictures were checked |
-| A real app converted from start to finish | None chosen yet. The workflow in the skill is unproven |
+| A real app converted from start to finish | One part of a large app was ported, a document-search store of about 900 lines of Rust. It gave the same answers on 3,646 requests, but isn't in use |
 | The skills with an agent other than their author | Not run |
 | The recoloured UI on screen | No GPU desktop here. Contrast is covered by tests; appearance is not |
 | Blood's website in green | It does not build with 0.0.26, because of an error in a file this fork did not change. Blood's notes ask for 0.0.23 |

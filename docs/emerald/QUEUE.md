@@ -2,7 +2,7 @@
 
 In order. Start at the top.
 
-1. Port one real app with the `emerald-convert-app` skill. Until this happens, the conversion workflow is untested beyond a three-file sample.
+1. Finish the first real conversion. One part of a private THOX app is ported and proven beside its original; putting it to use is its owner's decision. `bsqlite` can't write to a database that holds another extension's virtual table, which blocks that.
 2. Use Emerald Agent on a real project with a larger local model, and note where it goes wrong. Streaming answers is the likely next step.
 3. Check TXF Emerald in Safari and Firefox, and with VoiceOver, using the gallery.
 4. Run the quick start on Linux arm64, then add that platform to a release.

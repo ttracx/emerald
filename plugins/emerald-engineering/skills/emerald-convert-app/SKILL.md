@@ -24,6 +24,8 @@ The source is never changed. The output folder gets a starter project plus:
 
 The inventory reads `package.json`, `requirements.txt`, `pyproject.toml`, `Cargo.toml` and `go.mod` line by line. Compare it with the real manifests; anything unusual can be missed.
 
+For a large app, don't start with the whole list. Pick one part with clear inputs and outputs whose original can run on its own, port it beside the original, and leave the app using the original until someone decides to switch.
+
 Settle every `review` row before porting code that needs it:
 
 - `emerald pkg search WORD` finds a match: use it.
@@ -62,6 +64,10 @@ Tick a file in `CONVERSION.md` only when its tests pass on the original's output
 ## 5. Compare the two versions
 
 Run every fixture through both and compare bytes, or parsed values where order is free. Have someone who didn't write the port do this: the plugin's `emerald-verifier` agent is for that. List each difference as a bug or as a change the person accepted.
+
+Then test the comparison itself. Plant a few bugs in a copy of the port and check that each one is caught; a miss means a missing case. Beyond the fixtures, send both versions a few thousand random inputs. Where files are shared, let each version read and edit files that the other wrote, including old ones made with features you didn't port. If the code sorts characters into letters and digits, compare every Unicode character: `std.text.is_alphabetic` counts Roman numerals and similar signs as letters, and some languages count them as numbers.
+
+Check how the app really calls the part, in every caller. One may use a mode the others don't.
 
 Compare speed and memory with the numbers from step 3, and check sign-in, permissions and error responses as well as the happy path.
 

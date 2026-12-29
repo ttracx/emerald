@@ -1,6 +1,6 @@
 {
   "name": "emerald-engineering",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "THOX Emerald application engineering: create new apps, convert existing systems, and coordinate agent teams using TXF standards.",
   "author": { "name": "THOX.ai LLC", "url": "https://thox.ai" },
   "homepage": "https://github.com/ttracx/emerald",

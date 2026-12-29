@@ -11,7 +11,8 @@ Policy: THOX-REPO-001 v1.0
 - Done: TXF components for native windows in `pkg/ui/kit/txf.blood`, merged from pull request #3 after a look on a Mac and a contrast fix
 - Done: 0.1.0 developer release, tag `emerald-v0.1.0`, programs for Linux x86-64 and Apple silicon Macs, announced at https://thox.ai/news/emerald
 - In progress: nothing
-- Next: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with its fixtures
+- Done: first real port, one part of a private THOX app, proven beside its original and not in use
+- Next: the first item in `docs/emerald/QUEUE.md`
 
 ## Key files
 
@@ -82,7 +83,7 @@ An assignment is a request, not proof that anyone ran it.
 
 | Lane | Task | Inputs | Exit evidence | Stop |
 |---|---|---|---|---|
-| Claude | Port one real app with the `emerald-convert-app` skill | An app Tommy names, `docs/USER_GUIDE.md` | Commit, fixtures matched out of total | A `review` dependency has no answer |
+| Claude | Port the next part of the app in the queue | The part Tommy names, `emerald-convert-app` skill | Commit, fixtures matched out of total | A `review` dependency has no answer |
 | Codex | Sync `main` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
 | Hermes | Run the quick start on Linux arm64 | `docs/QUICKSTART.md` | `emerald doctor` output ending in `ready`, system version | The installer refuses the checksum |
 | Hermes | Use Emerald Agent on one real task with a model of 14B or more | `thox/agent/README.md` | The task, the model, what it changed, and each place it misled | It asks to run something outside the folder |
