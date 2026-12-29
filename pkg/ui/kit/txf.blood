@@ -60,11 +60,15 @@ pub fn txf_button<Msg>(
     let pressed_bg = ui.Color.over_srgb(bg, fg, 0.14)
     let id = v.scope_id().child(key)
     let st = v.style(ui.Style {
-        bg: .Some(bg), hover_bg: .Some(hover_bg), pressed_bg: .Some(pressed_bg),
+        bg: .Some(bg),
+        hover_bg: if disabled { .None } else { .Some(hover_bg) },
+        pressed_bg: if disabled { .None } else { .Some(pressed_bg) },
         color: .Some(fg), border_w: 1.0, border: .Some(border),
-        hover_border: .Some(focus.with_alpha(0.45)), pressed_border: .Some(focus),
+        hover_border: if disabled { .None } else { .Some(focus.with_alpha(0.45)) },
+        pressed_border: if disabled { .None } else { .Some(focus) },
         radius: 6.0, pad: ui.Insets.xy(14.0, 8.0),
-        opacity: if disabled { 0.45 } else { 1.0 }, focus_for: id,
+        opacity: if disabled { 0.45 } else { 1.0 },
+        focus_for: if disabled { ui.NO_KEY } else { id },
     })
     if disabled {
         let _ = move msg
@@ -178,13 +182,7 @@ pub fn txf_recovery<Msg>(
         pending = .None
         if action is .Some(msg) {
             if action_label != "" {
-                let id = v.scope_id().child("recover")
-                let action_st = v.style(ui.Style {
-                    bg: .Some(ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, mode))),
-                    color: .Some(ui.tokens.txf.color(ui.tokens.txf.on_brand(mode))),
-                    radius: 6.0, pad: ui.Insets.xy(14.0, 8.0), focus_for: id,
-                })
-                v.button_styled("recover", action_label, action_st, move msg)
+                txf_button(mut v, "recover", action_label, TxfButtonKind.Primary, theme, false, move msg)
             }
         }
     })
