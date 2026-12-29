@@ -33,7 +33,7 @@ Emerald helps people and coding agents build command-line tools, JSON APIs and w
 On macOS 15+ (Apple silicon) or Linux (x86-64 or arm64), with Clang 16+ and Git installed:
 
 ```sh
-git clone --depth 1 --branch emerald-v0.1.0 https://github.com/ttracx/emerald && cd emerald
+git clone --depth 1 --branch emerald-v0.2.0 https://github.com/ttracx/emerald && cd emerald
 sh tools/install/install.sh --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
 blood build emerald.main -o "$HOME/.blood/bin/emerald"
@@ -167,7 +167,7 @@ The Blood language's ownership checker has known gaps. Read [its security notes]
 | [Decisions](docs/emerald/DECISIONS.md), [validation](docs/emerald/VALIDATION.md), [queue](docs/emerald/QUEUE.md), [ecosystem map](docs/emerald/ecosystem_map.md) | Why it is this way, what was tested, what's next and what it connects to |
 | [Quiet Precision reviews](docs/reviews/quiet-precision/) | Design critique and a proposed first-run study |
 
-**Releases:** [0.1.0 developer release](https://github.com/ttracx/emerald/releases/tag/emerald-v0.1.0), with programs for Linux x86-64 and Apple silicon Macs.
+**Releases:** [0.2.0 developer release](https://github.com/ttracx/emerald/releases/tag/emerald-v0.2.0), with programs for Linux x86-64 and Apple silicon Macs. It adds `emerald plant`. [0.1.0](https://github.com/ttracx/emerald/releases/tag/emerald-v0.1.0) was the first.
 
 **Agents picking up work:** start at [`.agents/HANDOFF.md`](.agents/HANDOFF.md).
 

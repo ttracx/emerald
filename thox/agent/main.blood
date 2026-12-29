@@ -2,7 +2,7 @@
 /// design reviews. One background task talks to the model and runs approved commands.
 namespace agent
 
-pub const VERSION: str = "0.1.0"
+pub const VERSION: str = "0.2.0"
 
 const USAGE: str = r#"usage: emerald-agent [FOLDER] [--model NAME] [--url URL] [--light]
        emerald-agent ask "QUESTION" [--root FOLDER] [--model NAME] [--url URL]

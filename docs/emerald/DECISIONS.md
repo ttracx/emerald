@@ -25,7 +25,7 @@
 | 2026-12-28 | Quiet Precision's review method is rebuilt here, without THOX's internal review files | This repository is public and those files are not cleared for release | The owner clears a file |
 | 2026-12-29 | `emerald plant` runs a check on copies with one bug each, and takes the bugs from a list | The second port, ThoxCode's theme generator, needed this and had it as a shell script with Python inside. A port's proof is its comparison, so the tool that tests the comparison belongs with `convert`, written in Emerald. The bugs are a list a person writes, not changes the tool invents: each line names a mistake someone could make in that port, and a miss can be read | The list of bugs is better made by a tool that reads the port, and its misses can still be read |
 | 2026-12-29 | A bug must fit its file exactly once | A bug that lands in two places, or none, does not say which line the check failed to guard. It also makes the list fail loudly when the source moves on | Never |
-| 2026-12-29 | No version bump for `plant` | A version is a release with programs for both tested platforms. The Mac program can't be built from here, so `main` holds `plant` under 0.1.0 until the next release | The next release is built on both platforms |
+| 2026-12-29 | 0.2.0 holds `plant`; no version without a release | A version is a release with programs for both tested platforms. `plant` sat on `main` under 0.1.0 until it had run on the Mac, then 0.2.0 was cut the same day | Never |
 
 ## Assumptions
 

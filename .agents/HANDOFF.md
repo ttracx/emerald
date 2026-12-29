@@ -13,7 +13,8 @@ Policy: THOX-REPO-001 v1.0
 - In progress: nothing
 - Done: first real port, one part of a private THOX app, proven beside its original and not in use
 - Done: second real port, the theme generator of ThoxCode (private), proven byte for byte beside its Rust original on Linux x86-64 and not in use. It lives in that repository, not here
-- Done: `emerald plant`, which plants listed bugs in copies of a package and reports each one a check lets through. On `main` under 0.1.0; no release holds it yet
+- Done: `emerald plant`, which plants listed bugs in copies of a package and reports each one a check lets through
+- Done: 0.2.0 developer release, tag `emerald-v0.2.0`, with `emerald plant`, after it ran on Linux x86-64 and on an Apple silicon Mac
 - Next: the first item in `docs/emerald/QUEUE.md`
 
 ## Key files
@@ -72,7 +73,7 @@ Policy: THOX-REPO-001 v1.0
 - THOX's internal Quiet Precision review files are not in this public repository. Do not add them without the owner's word
 - TXF Emerald is untested in Safari, Firefox and with a screen reader
 - The release has no Linux arm64 or Windows programs; only the two tested platforms are included
-- `emerald plant` has run on Linux only, and release 0.1.0 does not hold it. Build `emerald` from `main` to use it
+- `emerald plant` has not run on Windows. Release 0.1.0 does not hold it; 0.2.0 does
 - Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
 - The Mac programs are not signed or notarised
 - `docs/assets/ui.png` still shows the red UI. A new capture needs a Mac or a Linux desktop with Vulkan
@@ -100,7 +101,8 @@ An assignment is a request, not proof that anyone ran it.
 | Command | Result |
 |---|---|
 | `blood test apps/emerald/` | 19 passed, 0 failed, 0 refused |
-| `emerald plant` on ThoxCode's theme port, 17 listed bugs | `planted=17 caught=17 missed=0` |
+| `emerald plant` on ThoxCode's theme port, 17 listed bugs | `planted=17 caught=17 missed=0`, on Linux x86-64 and on an Apple silicon Mac |
+| `blood test apps/emerald/ thox/` on an Apple silicon Mac, 2026-12-29 | 62 passed, 0 failed, 0 refused |
 | `blood test thox/agent/` | 20 passed, 0 failed, 0 refused |
 | `blood test thox/txf/ thox/gallery/` | 23 passed, 0 failed, 0 refused |
 | `emerald new` with each template, then `check`, `lint`, `test` | All five pass |
@@ -128,4 +130,4 @@ Three statements in the PR #2 handoff no longer hold: the `emerald` command now 
 | LICENSE, NOTICE.md | present |
 | User guide, quick start, development, screenshots | present |
 | Agent handoff | present |
-| Release | present: `emerald-v0.1.0`, developer release |
+| Release | present: `emerald-v0.2.0` and `emerald-v0.1.0`, developer releases |
