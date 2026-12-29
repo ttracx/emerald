@@ -1,6 +1,6 @@
 # Emerald Engineering Plugin
 
-Claude Code plugin for THOX Emerald. It provides one task-led entry point and three specialist workflows, aligned to the normative THOX TXF 5.1 experience standard:
+Claude Code plugin for THOX Emerald. It provides one task-led entry point and three specialist workflows, aligned to the normative THOX TXF 5.1 experience standard and [Emerald Product Experience](../../docs/PRODUCT_EXPERIENCE.md):
 
 - emerald: lead orchestrator and task router.
 - emerald-create-app: new application delivery.
@@ -22,7 +22,7 @@ Use the skill names directly in a Claude Code session:
 - /emerald-convert-app
 - /emerald-team-handoff
 
-The master skill routes requests to Create, Convert, or Resume and the existing skills/blood/SKILL.md language workflow. It uses the shared states Discovered, Planned, Delegated, Implemented, Verified, Blocked, and Accepted. The plugin does not replace upstream compiler documentation. TXF authority and token-pack version distinctions are documented in ../../docs/brand/TXF.md. Quiet Precision review findings and the proposed first-run study live in ../../docs/reviews/quiet-precision/.
+The master skill routes requests to Create, Convert, or Resume and the existing skills/blood/SKILL.md language workflow. It uses the shared states Discovered, Planned, Delegated, Implemented, Verified, Blocked, and Accepted. The plugin does not replace upstream compiler documentation. TXF authority and token-pack version distinctions are documented in ../../docs/brand/TXF.md. The software-specific Quiet Precision application is defined in ../../docs/PRODUCT_EXPERIENCE.md. Quiet Precision review findings and the proposed first-run study live in ../../docs/reviews/quiet-precision/.
 
 ## Operating model
 
