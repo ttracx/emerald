@@ -38,6 +38,10 @@ Emerald is more than a color treatment. Its product experience follows THOX Expe
 
 *The `web` template, as `emerald new` creates it.*
 
+<img src="docs/previews/txf-review.png" alt="A chat page asking for confirmation before a message goes to a hosted service, with Cancel focused" width="640">
+
+*A screen built from [TXF Emerald](thox/txf/README.md), the component library behind the `txf` template.*
+
 ## Quick start
 
 On macOS 15+ (Apple silicon) or Linux (x86-64 or arm64), with Clang 16+ and Git installed:
@@ -73,7 +77,7 @@ Any other agent can read [`plugins/emerald-engineering/skills/emerald/SKILL.md`]
 
 | Command | Does |
 |---|---|
-| `emerald new PATH --template cli\|api\|web\|lib` | Creates a project with passing tests and a starter handoff |
+| `emerald new PATH --template cli\|api\|web\|txf\|lib` | Creates a project with passing tests and a starter handoff |
 | `emerald convert SRC --out DIR` | Inventories an app, maps its dependencies and writes a port plan. It does not translate code |
 | `emerald handoff [DIR]` | Exits 0 when `.agents/HANDOFF.md` is ready for the next agent |
 | `emerald doctor` | Checks the engine, Clang, Git and `wasm-ld` |
@@ -82,6 +86,8 @@ Any other agent can read [`plugins/emerald-engineering/skills/emerald/SKILL.md`]
 The compiler is still `blood`, source files still end in `.blood`, and settings are still `BLOOD_*`. That keeps Emerald compatible with Blood's compiler releases and packages; the [decision log](docs/emerald/DECISIONS.md) has the reasons.
 
 ## THOX experience and brand
+
+[TXF Emerald](thox/txf/README.md) is a TXF 5.1 variant written in Emerald: typed components for actions, inputs, status, consent and navigation, in four themes and with no JavaScript. See them all with `blood run gallery.main`.
 
 Emerald follows the normative **THOX TXF 5.1** experience standard. The canonical token pack is currently metadata-labeled TXF 5.0, version 0.2.0; that metadata does not supersede the normative TXF 5.1 specification.
 
@@ -104,7 +110,7 @@ Quiet Precision is applied as a software experience discipline, not as a hardwar
 
 ## Project status
 
-The `emerald` command, its four templates, the TXF colours and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64 and Windows are untested, no complete app has been converted yet, and there is no [release](https://github.com/ttracx/emerald/releases). The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
+The `emerald` command, its five templates, TXF Emerald and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64 and Windows are untested, no complete app has been converted yet, and there is no [release](https://github.com/ttracx/emerald/releases). The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
 
 The inherited Blood language is **pre-alpha** and may change incompatibly before 1.0. Its ownership checker has known gaps, and inherited cryptography and TLS are unaudited. Do not use those components as production security guarantees. Review the upstream security and release documentation before adopting the toolchain.
 
@@ -113,6 +119,7 @@ The inherited Blood language is **pre-alpha** and may change incompatibly before
 | Path | Purpose |
 |---|---|
 | [`apps/emerald/`](apps/emerald/) | The `emerald` command |
+| [`thox/`](thox/README.md) | TXF Emerald components and their gallery |
 | [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Lead, create-app, convert-app, and team-handoff skills, plus porter and verifier agents |
 | [`docs/QUICKSTART.md`](docs/QUICKSTART.md), [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing and using `emerald` |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), [`docs/emerald/`](docs/emerald/) | Architecture, upstream syncs, decisions, validation, queue and ecosystem map |

@@ -62,6 +62,10 @@ Retired palette values are prohibited. Do not substitute generic neon green, min
 7. Keep the interface quiet, precise, legible, and information-dense without visual clutter.
 8. Test reduced motion, keyboard navigation, high contrast, and screen-reader behavior.
 
+## Components
+
+[TXF Emerald](../../thox/txf/README.md) implements these colours, with TXF 5.1's states and wording, for web pages. It is a variant and does not amend the standard; its README lists each difference.
+
 ## Upstream asset replacement
 
 Emerald's identity must not erase provenance. Retain upstream source assets and notices where required. Replace Blood-facing product presentation only where it is THOX-owned and does not misrepresent upstream authorship. Do not alter compiler semantics merely to change branding.

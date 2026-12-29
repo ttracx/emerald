@@ -7,7 +7,7 @@ pub const VERSION_TRIPLE: str = "0.1.0"
 pub const USAGE: str = r#"usage: emerald <verb> [args]
 
 Emerald verbs:
-  new PATH [--template cli|api|web|lib]   create a project with tests and an agent handoff
+  new PATH [--template cli|api|web|txf|lib]   create a project with tests and an agent handoff
   convert SRC [--out DIR] [--name NAME]   inventory an existing app and plan its port
   handoff [DIR] [--write]                 check .agents/HANDOFF.md, or write a starter one
   doctor                                  check the tools Emerald needs

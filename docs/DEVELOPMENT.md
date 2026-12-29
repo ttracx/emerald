@@ -38,6 +38,8 @@ claude plugin validate plugins/emerald-engineering
 emerald handoff .
 ```
 
+The components have their own tests: `blood test thox/`, then `blood run gallery.main` to look at them. After changing `thox/txf`, push it, set `TXF_COMMIT` in `templates.blood` to that commit and test a new `txf` project. A project has to take `txf`, `html` and `http` from the same commit, or the engine reports conflicting sources.
+
 After changing a template, also create a project from it and run `check`, `lint` and `test` there. The unit tests don't compile template output.
 
 After changing `routes()` in `convert.blood`, add any new package name to the last test, which guards against pointing at packages that don't exist.

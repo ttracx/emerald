@@ -55,7 +55,7 @@ test "package names come from the last path segment" {
 }
 
 test "every template fills its placeholders and carries a handoff" {
-    for t in [Template.Cli, Template.Api, Template.Web, Template.Lib] {
+    for t in [Template.Cli, Template.Api, Template.Web, Template.Txf, Template.Lib] {
         let paths: Vec<str> = []
         for f in project_files(t, "demo") {
             assert !f.text.contains("@@")

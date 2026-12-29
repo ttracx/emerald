@@ -6,6 +6,7 @@ Policy: THOX-REPO-001 v1.0
 ## Status
 
 - Done: `emerald` 0.1.0 (new, convert, handoff, doctor), TXF colours in the UI kit, terminal tokens and engine output, logo and icons, one plugin with four skills and two agents, docs. The workstreams of PR #2 (brand mapping, product experience, plugin) are merged into this
+- Done: TXF Emerald in `thox/txf` (components, four themes, page audit), the gallery, and the `txf` template
 - In progress: nothing
 - Next: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with its fixtures
 
@@ -17,6 +18,11 @@ Policy: THOX-REPO-001 v1.0
 | `apps/emerald/convert.blood` | Dependency map and port plan |
 | `apps/emerald/templates.blood` | What `emerald new` writes |
 | `apps/emerald/emerald_tests.blood` | Tests for all of it |
+| `thox/txf/README.md` | Components, how they differ from TXF 5.1, what the app must still do |
+| `thox/txf/state.blood` | The states a screen can show; start here to change a rule |
+| `thox/txf/sheet.blood` | Styles |
+| `thox/txf/theme.blood` | The four colour sets |
+| `thox/gallery/pages.blood` | Every component in use, and four screen patterns to copy |
 | `plugins/emerald-engineering/skills/emerald/SKILL.md` | Where an agent starts writing Emerald |
 | `pkg/ui/view.blood` | UI accent, `Theme.dark` and `Theme.light` |
 | `pkg/ui/tokens/theme.blood` | Terminal accent |
@@ -32,7 +38,9 @@ Policy: THOX-REPO-001 v1.0
 - Naming: `Emerald` in prose, `emerald` for the command. Source files stay `.blood`
 - Commit style: `emerald: what changed`, straight to `dev`, no pull request
 - Checks run locally. Do not add or rely on GitHub Actions
-- Test: `blood test apps/emerald/`
+- Test: `blood test apps/emerald/ thox/`
+- After changing `thox/txf`: push, move `TXF_COMMIT` in `templates.blood`, then test a new `txf` project
+- Markup spliced into a `<select>` is dropped without an error by `pkg/html`. Write options through its buffer, as `choice_field` does
 - Finish: `blood check apps/emerald && blood lint apps/emerald && emerald handoff .`
 - Build: `blood build emerald.main -o "$HOME/.blood/bin/emerald"`
 - For Blood code and the compiler, follow `AGENTS.md`, `skills/blood/SKILL.md`, `docs/style.md` and `docs/invariants.md`
@@ -41,6 +49,7 @@ Policy: THOX-REPO-001 v1.0
 
 ## Blockers and open questions
 
+- TXF Emerald is untested in Safari, Firefox and with a screen reader
 - No release exists. It needs binaries for each platform; only Linux x86-64 could be built here
 - macOS, Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
 - `docs/assets/ui.png` still shows the red UI. A new capture needs a Mac or a Linux desktop with Vulkan
@@ -58,15 +67,17 @@ An assignment is a request, not proof that anyone ran it.
 | Claude | Port one real app with the `emerald-convert-app` skill | An app Tommy names, `docs/USER_GUIDE.md` | Commit, fixtures matched out of total | A `review` dependency has no answer |
 | Codex | Sync `dev` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
 | Hermes | Run the quick start on macOS | `docs/QUICKSTART.md` | `emerald doctor` output ending in `ready`, macOS version | The installer refuses the checksum |
+| Codex | Check the gallery in Safari and Firefox with VoiceOver | `blood run gallery.main`, `thox/txf/README.md` | Browser versions, a result per screen, a fix commit for each fault | A fix would change a TXF colour or word |
 | Muse | Draft a short post on what Emerald is | `README.md` | Draft text, not published | A claim the README does not make |
-| DigitalHumans | Check brand green, logo and wording | `docs/assets/emerald-dark.svg`, `docs/previews/web-template.png` | Findings list | A change to THOX.ai marks is needed |
+| DigitalHumans | Check brand green, logo and wording | `docs/assets/emerald-dark.svg`, `docs/previews/` | Findings list | A change to THOX.ai marks is needed |
 
 ## Evidence
 
 | Command | Result |
 |---|---|
 | `blood test apps/emerald/` | 9 passed, 0 failed, 0 refused |
-| `emerald new` with each template, then `check`, `lint`, `test` | All four pass |
+| `blood test thox/` | 23 passed, 0 failed, 0 refused |
+| `emerald new` with each template, then `check`, `lint`, `test` | All five pass |
 | Quick start step 1 in a clean home folder | `emerald doctor` prints `ready` |
 | `blood build --dev blood.drive.main` | The recoloured engine builds and runs |
 

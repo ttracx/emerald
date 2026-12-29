@@ -2,7 +2,7 @@
 namespace emerald
 
 @derive(Eq, Show, Copy)
-pub enum Template { Cli, Api, Web, Lib }
+pub enum Template { Cli, Api, Web, Lib, Txf }
 
 /// The template `name` selects.
 pub fn Template.parse(name: str) -> Template fails { Fault } {
@@ -11,7 +11,8 @@ pub fn Template.parse(name: str) -> Template fails { Fault } {
         "api" => .Api
         "web" => .Web
         "lib" => .Lib
-        _ => fail Fault.Usage { message: "new: unknown template '$name' (cli, api, web or lib)" }
+        "txf" => .Txf
+        _ => fail Fault.Usage { message: "new: unknown template '$name' (cli, api, web, txf or lib)" }
     }
 }
 
@@ -39,10 +40,10 @@ priv fn fill(text: str, name: str) -> str { text.replace("@@NAME@@", name) }
 
 /// Every file of a new `template` project called `name`.
 pub fn project_files(template: Template, name: str) -> Vec<ProjectFile> {
-    let shape: str = match template { .Cli => "cli", .Api => "api", .Web => "web", .Lib => "lib" }
+    let shape: str = match template { .Cli => "cli", .Api => "api", .Web => "web", .Lib => "lib", .Txf => "txf" }
     let run_line: str = match template {
         .Cli => "emerald run -- ada"
-        .Api | .Web => "emerald run        # then open http://127.0.0.1:8080"
+        .Api | .Web | .Txf => "emerald run        # then open http://127.0.0.1:8080"
         .Lib => "emerald check"
     }
     let (manifest, source): (str, str) = match template {
@@ -50,9 +51,10 @@ pub fn project_files(template: Template, name: str) -> Vec<ProjectFile> {
         .Api => (MANIFEST_API, API_SOURCE)
         .Web => (MANIFEST_WEB, WEB_SOURCE)
         .Lib => (MANIFEST_LIB, LIB_SOURCE)
+        .Txf => (MANIFEST_TXF, TXF_SOURCE)
     }
     let files: Vec<ProjectFile> = [
-        ProjectFile { path: "package.blood", text: fill(manifest, name) }
+        ProjectFile { path: "package.blood", text: fill(manifest, name).replace("@@COMMIT@@", TXF_COMMIT) }
         ProjectFile { path: "main.blood", text: fill(source, name) }
         ProjectFile { path: "README.md", text: fill(README_TEXT, name).replace("@@SHAPE@@", shape).replace("@@RUN@@", run_line) }
         ProjectFile { path: "AGENTS.md", text: fill(AGENTS_TEXT, name) }
@@ -61,6 +63,7 @@ pub fn project_files(template: Template, name: str) -> Vec<ProjectFile> {
     ]
     if template is .Lib { files[1].path = "lib.blood" }
     if template is .Web { files.push(ProjectFile { path: "page.blood", text: fill(PAGE_SOURCE, name) }) }
+    if template is .Txf { files.push(ProjectFile { path: "NOTICE.md", text: TXF_NOTICE.clone() }) }
     files
 }
 
@@ -85,7 +88,7 @@ pub fn cmd_new(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Fa
     let template = Template.parse(p.options.lookup("template") ?? "cli")?
     let name = package_name(p.options.lookup("name") ?? root)?
     write_project(root, project_files(template, name))?
-    let lock = if template is .Api || template is .Web { "  emerald pkg lock\n" } else { "" }
+    let lock = if template is .Api || template is .Web || template is .Txf { "  emerald pkg lock\n" } else { "" }
     std.sys.Stdio.write_out("created $name in $root\n\nNext steps:\n  cd $root\n$lock  emerald test\n  emerald handoff\n")?
     0
 }

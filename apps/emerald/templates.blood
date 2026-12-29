@@ -287,3 +287,131 @@ An Emerald project. Source files end in `.blood`: Emerald is THOX.ai's distribut
 
 Interface colours come from TXF: `#05A451` primary with `#09090B` labels, `#37C77A` for small text on dark, `#047C3D` with white labels on light.
 "#
+
+/// The commit of this repository that a `txf` project takes `txf`, `html` and `http` from. All
+/// three have to share one source. Move it forward when `thox/txf` changes, then create a project
+/// and test it.
+pub const TXF_COMMIT: str = "b12dd79fd7efef3ec7f927de1243d85da4cd3d3f"
+
+pub const MANIFEST_TXF: str = r#"Package {
+    name: "@@NAME@@"
+    version: "0.1.0"
+    entry: "@@NAME@@.main"
+    deps: [
+        Dep { name: "html", source: .Git { url: "https://github.com/ttracx/emerald.git", rev: "@@COMMIT@@", path: "pkg/html" }, caps: [] }
+        Dep { name: "http", source: .Git { url: "https://github.com/ttracx/emerald.git", rev: "@@COMMIT@@", path: "pkg/http" }, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "txf", source: .Git { url: "https://github.com/ttracx/emerald.git", rev: "@@COMMIT@@", path: "thox/txf" }, caps: [] }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}
+"#
+
+pub const TXF_SOURCE: str = r#"/// A TXF Emerald app: one form, checked and answered on the server, with no JavaScript.
+namespace @@NAME@@
+
+priv const HOME: u32 = 1
+priv const GREET: u32 = 2
+
+/// The page. `sent` is the name that was submitted, once one was.
+pub fn home(sent: Option<str>) -> html.Html {
+    let name = match sent { .Some(n) => n.trim().clone(), .None => "" }
+    let problem: Option<str> = if sent.is_some() && name == "" { .Some("Type a name first.") } else { .None }
+    let answer = if name == "" { html.Html.empty() } else { txf.notice(.Ok, "Hello, $name", "Answered on this device.") }
+    let fields = txf.stack([
+        txf.text_field(txf.TextField { name: "name", label: "Who should we greet?", value: name.clone(), problem })
+        txf.actions([txf.Button { label: "Greet", does: .Submit { name: "do", value: "greet" }, emphasis: .Primary }])
+    ])
+    let form = html"""
+        <form method="post" action="/">$fields</form>
+        """
+    txf.page(txf.Page { title: "@@NAME@@", heading: "@@NAME@@", body: txf.stack([txf.card("Greeting", form), answer]) })
+}
+
+pub layer Site: http.App {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", HOME)?
+        b.add(.Post, "/", GREET)?
+    }
+    fn handle(mut req: http.Request) -> http.Response {
+        match req.route_id {
+            HOME => http.Response.html(200, home(.None))
+            GREET => {
+                let form = http.Form.parse(std.text.from_utf8_lossy(req.body_bytes()))
+                http.Response.html(200, home(.Some(http.Form.get_cloned(form, "name") ?? "")))
+            }
+            _ => http.Response.status(req.match_status)
+        }
+    }
+}
+
+/// Serves this machine only; see `emerald show http.ServeOptions` before opening it wider.
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, Site } {
+        std.sys.Stdio.eprintln("@@NAME@@ on http://127.0.0.1:8080")
+        http.serve(8080)?
+    }
+}
+
+test "every state of the page passes the TXF audit" {
+    for sent in [Option<str>.None, .Some(""), .Some("ada")] { assert txf.audit(home(sent)) == [] }
+}
+
+priv fn shown(form: str) -> str needs { http.App } {
+    match http.call(.Post, "/", "", form).body { .Text(t) => t.clone(), _ => "" }
+}
+
+test "the form answers, asks for a missing name and escapes what was typed" {
+    provide { Site, http.Call.Loopback } {
+        assert http.call(.Get, "/").status == 200
+        assert shown("name=ada").contains("Hello, ada")
+        assert shown("name=+").contains("Type a name first.")
+        assert !shown("name=%3Cscript%3E").contains("<script")
+    }
+}
+"#
+
+/// The licences of the icons that `txf` puts in every page.
+pub const TXF_NOTICE: str = r#"# Notice
+
+## Lucide
+
+The icons in this app come from Lucide 1.96.0, through the `txf` package. Keep this file with the app when you share it.
+
+Lucide is under the ISC License, Copyright (c) 2026 Lucide Icons and Contributors:
+
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Some of the icons derive from Feather, under the MIT License, Copyright (c) 2013-present Cole Bemis:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+"#

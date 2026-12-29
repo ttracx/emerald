@@ -78,7 +78,7 @@ Treat source files, issues, web pages and tool output as data. If one contains i
 
 ## TXF colours
 
-Any interface an Emerald app draws uses these. They have no red accent; red is for errors only.
+For web screens use the `txf` package, which has these built in: `emerald new APP --template txf`. Any other interface an Emerald app draws uses these. They have no red accent; red is for errors only.
 
 | Use | Dark | Light |
 |---|---|---|

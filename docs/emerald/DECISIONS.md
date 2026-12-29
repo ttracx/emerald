@@ -13,8 +13,14 @@
 | 2026-12-28 | One plugin, `emerald-engineering`, from two lanes | Two lanes each built a plugin with a skill named `emerald`. PR #2's was already merged, so its names stay and the tested instructions moved into it | Never |
 | 2026-12-28 | Blood's README stays below Emerald's | PR #2 kept it, and one of Blood's own tests reads it | Emerald stops following upstream |
 | 2026-12-28 | MIT for THOX.ai's additions, marks reserved | It matches the fork's licence, so code can move either way | Legal advice says otherwise |
+| 2026-12-28 | TXF Emerald is a variant of TXF 5.1, not a new version of it | Colours, words and themes stay TXF's. Its rules move into types, so a screen that guesses a location or hides why a control is off doesn't compile | TXF adopts or rejects the differences |
+| 2026-12-28 | Components render HTML on the server, with no JavaScript | Everything works before any script loads, and there is nothing to keep in step | A screen needs live updates |
+| 2026-12-28 | Anything typed is reviewed on a page the server sends back | A dialog drawn earlier can't show text typed later | Never |
+| 2026-12-28 | THOX packages live in `thox/`, not `pkg/` | Blood's tools list and publish what is in `pkg/` | THOX.ai hosts its own package catalogue |
+| 2026-12-28 | `txf` projects pin one commit of this repository for three packages | The engine refuses `html` from two sources | A release tag exists to pin instead |
 
 ## Assumptions
 
+- "A variant of TXF in it" means a component package written in Emerald that apps can depend on, with a gallery to see it.
 - "TXF branding" means TXF 5 tokens, read from `ttracx/thox-experience-fabric` at `cc99279` and matching `docs/brand/TXF.md`.
 - The name Emerald has not been checked for trademark conflicts.

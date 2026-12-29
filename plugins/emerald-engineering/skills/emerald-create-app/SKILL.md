@@ -13,7 +13,8 @@ The result is a running slice with tests, not a skeleton. Read the emerald skill
 |---|---|---|
 | A command, script or batch job | `cli` | Parsed arguments, exit codes |
 | A backend other software calls | `api` | Typed JSON routes and a generated client |
-| Something people open in a browser | `web` | A TXF page and a JSON API in one binary |
+| Screens people use in a browser | `txf` | Typed TXF components, answered on the server, no JavaScript |
+| One page beside a JSON API | `web` | A hand-written page and the API in one binary |
 | Code other Emerald projects import | `lib` | A library and its tests |
 
 If the request fits two, take the smaller one and say which you took. Native desktop windows use `pkg/ui` and have no template: read `emerald guide ui` first, because Linux needs extra system libraries.
@@ -26,7 +27,7 @@ Before building anything larger than a small tool, write down in the README: who
 emerald doctor
 emerald new my-app --template web
 cd my-app
-emerald pkg lock      # api and web only; needs network access to GitHub
+emerald pkg lock      # api, web and txf; needs network access to GitHub
 emerald test
 ```
 
@@ -43,7 +44,18 @@ Take the single most important thing the app does and carry it through every lay
 
 For storage, add `sql` and `sql.sqlite` with `emerald pkg add NAME --dry-run`, then follow the grants it prints. Give each dependency only the `caps` it asks for.
 
-`api` and `web` listen on `127.0.0.1` only. Opening that wider, adding sign-in or storing personal data is a decision for the person, so ask.
+`api`, `web` and `txf` listen on `127.0.0.1` only. Opening that wider, adding sign-in or storing personal data is a decision for the person, so ask.
+
+### Screens with `txf`
+
+The [component list](https://github.com/ttracx/emerald/blob/dev/thox/txf/README.md) and [four finished screens](https://github.com/ttracx/emerald/blob/dev/thox/gallery/pages.blood) are the reference. Copy the nearest screen and change it.
+
+- Say what you know. Use `Route.Unknown` for a place nothing has reported, never `Local`.
+- Give each blocked control its real reason, in words the person can act on.
+- When something leaves the device, answer with `consent_panel`, and compare the returned `request` with exactly what you are about to send.
+- Add `assert txf.audit(page) == []` for every page and state.
+- Missing a component? Build it from the existing ones in your app first. Don't add colours or a second stylesheet.
+- Keep `NOTICE.md`: it holds the licence of the icons.
 
 ## 4. Prove it runs
 

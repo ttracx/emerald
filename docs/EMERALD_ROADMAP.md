@@ -24,6 +24,7 @@ Turn the existing Blood fork into a THOX TXF-native engineering platform with re
 ## Phase 2: application engineering
 
 - [x] Templates for a command, JSON API, web app and library (`emerald new`).
+- [x] TXF components, a gallery and a `txf` template.
 - [ ] Storage and deployment decisions in the templates.
 - [ ] Native desktop and WebAssembly starter applications.
 - [x] Dependency and file inventory reports (`emerald convert`).

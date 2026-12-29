@@ -12,11 +12,7 @@ Start a project that already has it:
 emerald new my-app --template txf
 ```
 
-Or add it to one you have, with the commit you want from [the history](https://github.com/ttracx/emerald/commits/dev):
-
-```sh
-emerald pkg add github:ttracx/emerald@COMMIT --path thox/txf
-```
+To add it to a project you have, copy the `html`, `http` and `txf` lines from a new project's `package.blood`. All three have to come from the same commit, because the engine refuses `html` from two sources. Then run `emerald pkg lock`.
 
 A page is one value, and each component is a function that returns HTML:
 

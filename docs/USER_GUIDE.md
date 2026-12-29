@@ -13,7 +13,7 @@ The engine's messages and guides say `blood`. That is expected.
 ## Create a project
 
 ```sh
-emerald new PATH [--template cli|api|web|lib] [--name NAME]
+emerald new PATH [--template cli|api|web|txf|lib] [--name NAME]
 ```
 
 | Template | Contents | Packages downloaded |
@@ -21,11 +21,12 @@ emerald new PATH [--template cli|api|web|lib] [--name NAME]
 | `cli` (default) | Arguments, help text and exit codes | None |
 | `api` | Two JSON routes and a typed client | `http` |
 | `web` | A page and the same JSON routes in one program | `http`, `html` |
+| `txf` | A page built from [TXF Emerald components](../thox/txf/README.md), answered on the server | `http`, `html`, `txf` |
 | `lib` | One function and its test | None |
 
 The package name comes from the folder: `My-App` becomes `my_app`. Pass `--name` to choose another. Emerald refuses a folder that already has files in it.
 
-Run `emerald pkg lock` once in `api` and `web` projects before testing. Both listen on this machine only.
+Run `emerald pkg lock` once in `api`, `web` and `txf` projects before testing. All three listen on this machine only.
 
 ## Convert an app
 
