@@ -1,12 +1,89 @@
 <div align="center">
 
-<img src="docs/assets/blood.svg" alt="Blood" width="320">
+# Emerald
 
-**A stupidly fast language for building anything.**
+**A THOX engineering environment for building dependable applications.**
 
-[Website](https://blood-lang.org) · [Get started](#get-started) · [Guide](docs/guide/README.md) · [Examples](examples/README.md)
+*Your AI. Your Data. Your Rules.™*
+
+[Quick start](#quick-start) · [Product experience](docs/PRODUCT_EXPERIENCE.md) · [TXF brand system](docs/brand/TXF.md) · [Engineering plugin](plugins/emerald-engineering/) · [Roadmap](docs/EMERALD_ROADMAP.md) · [Upstream Blood](https://github.com/anomalyco/blood)
 
 </div>
+
+Emerald is the THOX-branded engineering experience built on the [Blood programming language](https://github.com/anomalyco/blood). It brings application creation, modernization, verification, and coordinated agent work into one deliberate workflow while preserving the upstream compiler, language, license, and technical provenance.
+
+Emerald is more than a color treatment. Its product experience follows THOX Experience Fabric (TXF) 5.1 and Quiet Precision: make the next action clear, make system state truthful, keep complexity legible, and make recovery part of the workflow.
+
+## What Emerald provides
+
+| Workflow | Outcome |
+|---|---|
+| **Create** | Define the product contract, choose a supported architecture, scaffold a new application, and verify it in vertical slices. |
+| **Convert** | Inventory an existing application, establish behavior and performance baselines, migrate incrementally, and prove parity. |
+| **Coordinate** | Delegate bounded work to specialist agents with explicit ownership, interfaces, acceptance criteria, and evidence. |
+| **Resume** | Continue from a durable handoff that identifies decisions, commits, test results, blockers, and the next owner. |
+| **Verify** | Keep implementation, testing, review, merge, deployment, and acceptance as separate states. |
+
+## Quick start
+
+**One entry point:** `/emerald`.
+
+1. Install the upstream Blood toolchain using the instructions in the [upstream setup section](#upstream-blood-language-documentation).
+2. From this repository, load the plugin in a compatible Claude Code session:
+
+   ```sh
+   claude --plugin-dir ./plugins/emerald-engineering
+   ```
+
+3. Invoke `/emerald` and describe the outcome. The lead skill routes the work to Create, Convert, or Resume.
+4. For language/compiler work, follow the upstream `skills/blood/SKILL.md`, `docs/style.md`, and `docs/invariants.md` requirements.
+
+The compiler executable remains `blood`. An `emerald` CLI alias or rename has **not** been implemented. Plugin loading and compiler tests must be run in a compatible local environment before this workflow can be considered runtime-verified.
+
+## THOX experience and brand
+
+Emerald follows the normative **THOX TXF 5.1** experience standard. The canonical token pack is currently metadata-labeled TXF 5.0, version 0.2.0; that metadata does not supersede the normative TXF 5.1 specification.
+
+- **Primary green:** `#05A451`
+- **Dark interactive accent and focus:** `#37C77A`
+- **Light-mode action:** `#047C3D`
+- **Typography:** Inter and JetBrains Mono
+- **Expression:** neutral, legible surfaces; restrained green for primary actions and selection; semantic status colors only where their meaning is clear.
+
+Quiet Precision is applied as a software experience discipline, not as a hardware styling preset. Start with the user’s task, show only supportable state, preserve a clear recovery path, and change visual expression only when it improves recognition or use. Read the [product experience standard](docs/PRODUCT_EXPERIENCE.md) and [TXF mapping](docs/brand/TXF.md).
+
+## Engineering principles
+
+- **Preserve provenance.** Emerald is a THOX-branded fork and workflow layer. Retain upstream attribution, license, notices, and technical limitations.
+- **Use supported capabilities.** Do not claim a platform, runtime, compiler feature, or integration until it is implemented and tested.
+- **Build in vertical slices.** Deliver a complete user outcome with its tests, accessibility, security, and documentation.
+- **Migrate with evidence.** Establish a baseline before conversion and keep rollback possible until parity is accepted.
+- **Coordinate without ambiguity.** Give each workstream one owner, bounded scope, a known branch, and a testable return contract.
+- **Tell the truth about status.** A commit is not a test; a passing test is not independent review; a merge is not deployment; deployment is not acceptance.
+
+## Project status
+
+Emerald’s current work establishes repository identity, TXF brand mapping, Quiet Precision product-experience guidance, and the Emerald Engineering plugin foundation. It does not yet establish production readiness.
+
+The inherited Blood language is **pre-alpha** and may change incompatibly before 1.0. Its ownership checker has known gaps, and inherited cryptography and TLS are unaudited. Do not use those components as production security guarantees. Review the upstream security and release documentation before adopting the toolchain.
+
+## Repository guide
+
+| Path | Purpose |
+|---|---|
+| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Lead, create-app, convert-app, and team-handoff skills |
+| [`docs/PRODUCT_EXPERIENCE.md`](docs/PRODUCT_EXPERIENCE.md) | Quiet Precision and TXF software experience requirements |
+| [`docs/brand/TXF.md`](docs/brand/TXF.md) | Emerald brand mapping and token authority |
+| [`docs/reviews/quiet-precision/`](docs/reviews/quiet-precision/) | Source critique and proposed first-run/recovery study |
+| [`docs/EMERALD_ROADMAP.md`](docs/EMERALD_ROADMAP.md) | Phased roadmap and release gates |
+| [`.agents/HANDOFF.md`](.agents/HANDOFF.md) | Durable engineering state and continuation record |
+| [`skills/blood/`](skills/blood/SKILL.md) | Upstream language guidance |
+
+## Upstream Blood language documentation
+
+The remainder of this README is retained from the upstream Blood project as the language and compiler reference. Its technical statements, examples, platform requirements, and security limitations describe the inherited upstream project, not new Emerald guarantees. The translated upstream README files are also retained as upstream references and have not yet received a full Emerald localization pass.
+
+---
 
 <p align="center">
   <a href="README.md">English</a> |
