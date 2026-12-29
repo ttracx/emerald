@@ -24,6 +24,7 @@ The local module is a versioned consumer profile. Canonical token changes must b
 | txf_status_badge | Compact workflow state | State is named in text; color is never the only signal |
 | txf_card | Group related work | Surfaces have hierarchy without ornamental elevation |
 | txf_callout | Actionable status or recovery message | State the condition and the next step honestly |
+| txf_recovery | Failure and recovery summary | State what happened, what remains preserved, and the next safe action |
 | txf_divider | Separate related content | Use only where grouping improves scan and comprehension |
 
 All components accept a theme and semantic roles. Product code should not hard-code palette values or recreate these primitives.
@@ -35,7 +36,7 @@ All components accept a theme and semantic roles. Product code should not hard-c
 - Elevated surface: #27272A dark, #F4F4F5 light.
 - Primary text: #FAFAFA dark, #09090B light.
 - Secondary text: #A1A1AA dark, #52525B light.
-- Brand/focus: #37C77A dark, #047C3D light.
+- Brand fill: #05A451 dark, #047C3D light. Focus accent: #37C77A dark, #047C3D light.
 - Primary brand fill: #05A451 dark; use near-black foreground. The light-mode action is #047C3D with white foreground.
 - Link, visited, warning, danger, info, success, MagStack and hosted states have separate semantic roles.
 
