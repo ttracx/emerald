@@ -8,9 +8,10 @@ Turn the existing Blood fork into a THOX TXF-native engineering platform with re
 
 - [x] Existing fork at ttracx/emerald, default branch dev.
 - [x] Preserve upstream compiler, language, and MIT license baseline.
-- [x] Define TXF 5.0 brand mapping.
+- [x] Define TXF 5.1 brand mapping and record token-pack metadata separately.
 - [x] Add Emerald engineering plugin and agent handoff contracts.
-- [ ] Apply reviewed TXF marks and theme tokens across the full site, editor assets, docs, and distributable UI.
+- [x] Define Emerald software product-experience requirements from Quiet Precision.
+- [ ] Apply approved THOX identity assets and canonical TXF theme tokens across remaining Emerald-owned site, editor, documentation, and distributable UI surfaces.
 - [ ] Add brand regression checks to CI.
 
 ## Phase 1: developer experience
