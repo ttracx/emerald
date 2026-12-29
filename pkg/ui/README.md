@@ -47,6 +47,14 @@ blood run ui.checklist.main
 
 The [examples](examples/) folder has that checklist, a [showcase](examples/smoke.blood) of text, canvas drawing, images and icons, and a motion lab.
 
+## Emerald TXF Quiet Precision components
+
+Emerald includes a consumer-side software component profile over the shared UI toolkit. It provides verb-led buttons, text-labelled workflow status, quiet cards, semantic callouts, dividers and explicit recovery panels. The canonical tokens live in `tokens/txf.blood`; reusable components live in `kit/txf.blood`.
+
+See [the component API](../../docs/brand/TXF-COMPONENTS.md), [the software expression specification](../../docs/brand/EMERALD-TXF-QUIET-PRECISION.md), and run the authored showcase with `blood run ui.examples.txf_quiet_precision.main`.
+
+This profile consumes TXF 5.1. It does not redefine upstream TXF or replace the existing generic UI theme.
+
 ## Add it to a project
 
 `ui` includes native code, so the dependency must allow it:

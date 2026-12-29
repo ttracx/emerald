@@ -1,0 +1,55 @@
+/// Task-led showcase for the reusable TXF Quiet Precision components.
+namespace ui.examples.txf_quiet_precision
+
+@derive(Copy, Eq)
+enum Msg { Review, Retry, ToggleTheme }
+
+@derive(Copy)
+struct State { theme: ui.tokens.Theme = .Dark }
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let mode = s.theme
+    let token_mode = if mode is .Dark { ui.tokens.txf.Mode.Dark } else { ui.tokens.txf.Mode.Light }
+    let canvas = ui.Color.from_rgb(ui.tokens.txf.surface(ui.tokens.txf.Surface.Canvas, token_mode), 1.0)
+    let root = v.style(ui.Style { bg: .Some(canvas), pad: ui.Insets.all(24.0) })
+    v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
+        v.col("intro", ui.Box { h: .Hug, gap: 4.0 }) { mut v =>
+            v.text("eyebrow", "EMERALD / TXF 5.1", ui.StyleId.none())
+            v.text("title", "Resume your work", ui.StyleId.none())
+            v.text("detail", "A clear next action, honest state, and a safe recovery path.", ui.StyleId.none())
+        }
+        ui.kit.txf_status_badge(mut v, "ready", "Ready to continue", .Ready, mode)
+        ui.kit.txf_card(mut v, "workspace", .Base, mode, 16.0, 12.0) { mut v =>
+            v.text("workspace_title", "Application workspace", ui.StyleId.none())
+            v.text("workspace_detail", "Your source files are unchanged. The conversion plan is saved.", ui.StyleId.none())
+            ui.kit.txf_divider(mut v, "divider", mode)
+            ui.kit.txf_callout(mut v, "notice", "NEXT STEP", "Review the file inventory before translating anything.", .Info, mode)
+            ui.kit.txf_recovery(
+                mut v, "recovery", "One source file needs review",
+                "The inventory could not classify one file with confidence.",
+                "The original source tree is unchanged and the conversion plan is saved.",
+                "Inspect the skipped file, then rerun the inventory.",
+                "Review file", mode, .Some(.Review),
+            )
+            v.row("actions", ui.Box { h: .Hug, gap: 8.0 }) { mut v =>
+                ui.kit.txf_button(mut v, "review", "Review inventory", .Primary, mode, false, .Review)
+                ui.kit.txf_button(mut v, "retry", "Run checks", .Secondary, mode, false, .Retry)
+            }
+        }
+        ui.kit.txf_button(mut v, "theme", "Toggle appearance", .Quiet, mode, false, .ToggleTheme)
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        Msg.Review | Msg.Retry => ()
+        Msg.ToggleTheme => s.theme = if s.theme is .Dark { .Light } else { .Dark }
+    }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.run("Emerald TXF Quiet Precision", 720.0, 520.0, State {}, draw, on)
+    }
+}

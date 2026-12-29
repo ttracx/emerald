@@ -71,11 +71,13 @@ Do not erase failed attempts from the record. Do not silently retry destructive 
 
 ## Visual and interaction expression
 
-Use the canonical tokens referenced in [TXF brand mapping](brand/TXF.md). Do not invent a parallel Emerald palette.
+Use the canonical tokens referenced in [TXF brand mapping](brand/TXF.md) and the [Emerald component profile](brand/EMERALD-TXF-QUIET-PRECISION.md). Do not invent a parallel Emerald palette.
+
+Reusable software components live in `pkg/ui/kit/txf.blood`; semantic token roles live in `pkg/ui/tokens/txf.blood`. The current primitives cover verb-led actions, explicit workflow status, quiet surfaces, callouts, separators, and recovery panels. Use the [component API reference](brand/TXF-COMPONENTS.md) rather than reimplementing those patterns in product screens.
 
 - Keep surfaces neutral and readable. Use Emerald green for primary actions and selected states, not as a universal success color.
 - Use semantic status colors only for their defined meaning. Pair color with text, iconography, or shape so state is not color-only.
-- Maintain visible keyboard focus, logical focus order, accessible names, sufficient contrast, responsive behavior, and reduced-motion support.
+- Maintain visible keyboard focus, logical focus order, accessible names, sufficient contrast, responsive behavior, and reduced-motion support. Focus, hover, pressed and disabled states must remain distinct and keyboard reachable.
 - Prefer clear typography, disciplined spacing, and consistent component behavior over gradients, glow, glass, or decorative animation.
 - Use approved THOX brand assets without distortion. The Emerald product mark must not be presented as the official THOX logo.
 

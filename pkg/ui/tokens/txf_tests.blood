@@ -1,0 +1,64 @@
+namespace ui.tokens.txf_tests
+
+priv fn root5(a: f64) -> f64 {
+    if a <= 0.0 { 0.0 } else {
+        let r = 1.0
+        for i in 0..60 { r = r - (r * r * r * r * r - a) / (5.0 * r * r * r * r) }
+        r
+    }
+}
+
+priv fn linear(x: f64) -> f64 {
+    if x <= 0.04045 { x / 12.92 } else {
+        let y = (x + 0.055) / 1.055
+        y * y * root5(y * y)
+    }
+}
+
+priv fn channel(rgb: u32, shift: u32) -> f64 {
+    linear(((rgb >> shift) & 255).to_f64() / 255.0)
+}
+
+priv fn luminance(rgb: u32) -> f64 {
+    0.2126 * channel(rgb, 16) + 0.7152 * channel(rgb, 8) + 0.0722 * channel(rgb, 0)
+}
+
+priv fn contrast(a: u32, b: u32) -> f64 {
+    let la = luminance(a)
+    let lb = luminance(b)
+    if la > lb { (la + 0.05) / (lb + 0.05) } else { (lb + 0.05) / (la + 0.05) }
+}
+
+test "TXF primary action foreground meets WCAG AA in both modes" {
+    let dark = ui.tokens.txf.Mode.Dark
+    let light = ui.tokens.txf.Mode.Light
+    assert contrast(ui.tokens.txf.on_brand(dark), ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark)) >= 4.5
+    assert contrast(ui.tokens.txf.on_brand(light), ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, light)) >= 4.5
+}
+
+test "brand accent and semantic status roles remain distinct" {
+    let dark = ui.tokens.txf.Mode.Dark
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark) == 0x05a451u32
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Focus, dark) == 0x37c77au32
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Warning, dark) == 0xfbbf24u32
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, dark) == 0xf87171u32
+    assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Success, dark) != ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark)
+}
+
+test "semantic text and status inks meet AA on their base surfaces" {
+    let dark = ui.tokens.txf.Mode.Dark
+    let light = ui.tokens.txf.Mode.Light
+    let dark_base = ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, dark)
+    let light_base = ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, light)
+    for role in [
+        ui.tokens.txf.Ink.Primary, ui.tokens.txf.Ink.Secondary, ui.tokens.txf.Ink.Brand,
+        ui.tokens.txf.Ink.Focus, ui.tokens.txf.Ink.Link, ui.tokens.txf.Ink.Visited,
+        ui.tokens.txf.Ink.Success, ui.tokens.txf.Ink.Warning, ui.tokens.txf.Ink.Danger,
+        ui.tokens.txf.Ink.Info, ui.tokens.txf.Ink.MagStack, ui.tokens.txf.Ink.Hosted,
+    ] {
+        assert contrast(ui.tokens.txf.ink(role, dark), dark_base) >= 4.5
+        assert contrast(ui.tokens.txf.ink(role, light), light_base) >= 4.5
+    }
+    assert contrast(ui.tokens.txf.ink(ui.tokens.txf.Ink.Muted, dark), dark_base) >= 3.0
+    assert contrast(ui.tokens.txf.ink(ui.tokens.txf.Ink.Muted, light), light_base) >= 3.0
+}

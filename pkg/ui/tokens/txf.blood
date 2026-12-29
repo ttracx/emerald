@@ -1,0 +1,65 @@
+/// TXF 5.1 software expression tokens for Emerald.
+/// This is a consumer-side profile of the canonical THOX token pack, not a new upstream standard.
+namespace ui.tokens.txf
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Dark, Light }
+@derive(Copy, Eq, Show)
+pub enum Surface { Canvas, Base, Elevated, Subtle, Border }
+@derive(Copy, Eq, Show)
+pub enum Ink { Primary, Secondary, Muted, Brand, Focus, Link, Visited, Success, Warning, Danger, Info, MagStack, Hosted }
+@derive(Copy, Eq, Show)
+pub enum Status { Neutral, Ready, Working, Blocked, Warning, Error, Info }
+
+@derive(Copy)
+pub struct Pair { dark: u32, light: u32 }
+
+pub fn surface(role: Surface, mode: Mode) -> u32 {
+    let p = match role {
+        Surface.Canvas => Pair { dark: 0x09090bu32, light: 0xfafafau32 }
+        Surface.Base => Pair { dark: 0x18181bu32, light: 0xffffffu32 }
+        Surface.Elevated => Pair { dark: 0x27272au32, light: 0xf4f4f5u32 }
+        Surface.Subtle => Pair { dark: 0x3f3f46u32, light: 0xe4e4e7u32 }
+        Surface.Border => Pair { dark: 0x3f3f46u32, light: 0xe4e4e7u32 }
+    }
+    match mode { Mode.Dark => p.dark, Mode.Light => p.light }
+}
+
+/// Brand and semantic state colours remain separate.
+pub fn ink(role: Ink, mode: Mode) -> u32 {
+    let p = match role {
+        Ink.Primary => Pair { dark: 0xfafafau32, light: 0x09090bu32 }
+        Ink.Secondary => Pair { dark: 0xa1a1aau32, light: 0x52525bu32 }
+        Ink.Muted => Pair { dark: 0x71717au32, light: 0x71717au32 }
+        Ink.Brand => Pair { dark: 0x05a451u32, light: 0x047c3du32 }
+        Ink.Focus => Pair { dark: 0x37c77au32, light: 0x047c3du32 }
+        Ink.Link => Pair { dark: 0x60a5fau32, light: 0x1d4ed8u32 }
+        Ink.Visited => Pair { dark: 0x919cf8u32, light: 0x5145cdu32 }
+        Ink.Success => Pair { dark: 0x34d399u32, light: 0x166534u32 }
+        Ink.Warning => Pair { dark: 0xfbbf24u32, light: 0x92400eu32 }
+        Ink.Danger => Pair { dark: 0xf87171u32, light: 0xb91c1cu32 }
+        Ink.Info => Pair { dark: 0x60a5fau32, light: 0x1d4ed8u32 }
+        Ink.MagStack => Pair { dark: 0xa78bfau32, light: 0x6d28d9u32 }
+        Ink.Hosted => Pair { dark: 0xfbbf24u32, light: 0x92400eu32 }
+    }
+    match mode { Mode.Dark => p.dark, Mode.Light => p.light }
+}
+
+pub fn status_ink(status: Status, mode: Mode) -> u32 {
+    match status {
+        Status.Neutral => ink(Ink.Secondary, mode)
+        Status.Ready => ink(Ink.Success, mode)
+        Status.Working => ink(Ink.Info, mode)
+        Status.Blocked | Status.Error => ink(Ink.Danger, mode)
+        Status.Warning => ink(Ink.Warning, mode)
+        Status.Info => ink(Ink.Info, mode)
+    }
+}
+
+/// Accessible foreground for the brand-filled primary action.
+pub fn on_brand(mode: Mode) -> u32 {
+    match mode {
+        Mode.Dark => 0x09090bu32
+        Mode.Light => 0xffffffu32
+    }
+}
