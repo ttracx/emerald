@@ -55,11 +55,15 @@ pub fn txf_button<Msg>(
         TxfButtonKind.Destructive => danger.with_alpha(0.45)
         _ => ui.Color.clear()
     }
+    let focus = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Focus, mode))
+    let hover_bg = ui.Color.over_srgb(bg, fg, 0.07)
+    let pressed_bg = ui.Color.over_srgb(bg, fg, 0.14)
     let id = v.scope_id().child(key)
     let st = v.style(ui.Style {
-        bg: .Some(bg), color: .Some(fg),
-        border_w: if kind is TxfButtonKind.Secondary || kind is TxfButtonKind.Destructive { 1.0 } else { 0.0 },
-        border: .Some(border), radius: 6.0, pad: ui.Insets.xy(14.0, 8.0),
+        bg: .Some(bg), hover_bg: .Some(hover_bg), pressed_bg: .Some(pressed_bg),
+        color: .Some(fg), border_w: 1.0, border: .Some(border),
+        hover_border: .Some(focus.with_alpha(0.45)), pressed_border: .Some(focus),
+        radius: 6.0, pad: ui.Insets.xy(14.0, 8.0),
         opacity: if disabled { 0.45 } else { 1.0 }, focus_for: id,
     })
     if disabled {
@@ -172,14 +176,16 @@ pub fn txf_recovery<Msg>(
         v.text("next", next_step, body)
         let action = move pending
         pending = .None
-        if action is .Some(msg) && action_label != "" {
-            let id = v.scope_id().child("recover")
-            let action_st = v.style(ui.Style {
-                bg: .Some(ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, mode))),
-                color: .Some(ui.tokens.txf.color(ui.tokens.txf.on_brand(mode))),
-                radius: 6.0, pad: ui.Insets.xy(14.0, 8.0), focus_for: id,
-            })
-            v.button_styled("recover", action_label, action_st, move msg)
+        if action is .Some(msg) {
+            if action_label != "" {
+                let id = v.scope_id().child("recover")
+                let action_st = v.style(ui.Style {
+                    bg: .Some(ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, mode))),
+                    color: .Some(ui.tokens.txf.color(ui.tokens.txf.on_brand(mode))),
+                    radius: 6.0, pad: ui.Insets.xy(14.0, 8.0), focus_for: id,
+                })
+                v.button_styled("recover", action_label, action_st, move msg)
+            }
         }
     })
 }
