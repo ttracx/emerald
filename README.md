@@ -21,7 +21,7 @@ Emerald is a THOX-branded fork and engineering experience built on [Blood](https
 
 The inherited language is still pre-alpha. Preserve the upstream warnings, contribution rules, MIT license, security limitations, and authorship notices. Emerald branding does not imply compiler maturity, security certification, or production readiness.
 
-## Emerald
+## Quick start
 1. Install and verify the Blood toolchain using the upstream instructions below.
 2. Load the plugin from this checkout: `claude --plugin-dir ./plugins/emerald-engineering`.
 3. Invoke `/emerald` and state the outcome you need.
