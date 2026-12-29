@@ -37,7 +37,6 @@ All components accept a theme and semantic roles. Product code should not hard-c
 - Primary text: #FAFAFA dark, #09090B light.
 - Secondary text: #A1A1AA dark, #52525B light.
 - Brand fill: #05A451 dark, #047C3D light. Focus accent: #37C77A dark, #047C3D light.
-- Primary brand fill: #05A451 dark; use near-black foreground. The light-mode action is #047C3D with white foreground.
 - Link, visited, warning, danger, info, success, MagStack and hosted states have separate semantic roles.
 
 Brand green is not a universal success color. Warning, error, blocked, and destructive states retain their own meanings.
