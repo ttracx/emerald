@@ -44,6 +44,7 @@ Turn the existing Blood fork into a THOX TXF-native engineering platform with re
 ## Phase 4: agent team runtime integrations
 
 - [x] Claude Code plugin packaging, checked with `claude plugin validate`.
+- [x] Emerald Agent: a terminal agent with approvals, standards and design reviews.
 - [ ] Plugin run by an agent on a real task.
 - [ ] Generic Agent Skills packaging.
 - [ ] Additional adapters for supported agent runtimes.

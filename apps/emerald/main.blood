@@ -10,6 +10,7 @@ Emerald verbs:
   new PATH [--template cli|api|web|txf|lib]   create a project with tests and an agent handoff
   convert SRC [--out DIR] [--name NAME]   inventory an existing app and plan its port
   handoff [DIR] [--write]                 check .agents/HANDOFF.md, or write a starter one
+  agent [FOLDER] ...                      work with the coding agent, if emerald-agent is installed
   doctor                                  check the tools Emerald needs
   version                                 print Emerald and engine versions
 
@@ -81,21 +82,34 @@ pub fn run_own(verb: str, args: [str]) -> Option<u8> needs { std.sys.Env, std.sy
     }
 }
 
-/// Replaces this process with `blood args...`, so exit codes, signals and terminals are the
-/// engine's own.
+/// Hands `args` to the engine.
 priv fn run_engine(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys } {
     let .Some(engine) = find_engine() else {
         std.sys.Stdio.eprintln("emerald: the blood engine is not installed; run `emerald doctor`")
         return 127
     }
-    let argv: Vec<str> = [engine.clone()]
+    become(engine, args)
+}
+
+/// Hands `args` to the coding agent, which is a program of its own so that this one stays small.
+priv fn run_agent(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys } {
+    let .Some(agent) = std.sys.which("emerald-agent", .BinaryOnly) else {
+        std.sys.Stdio.eprintln("emerald: the agent is not installed. In a clone of github.com/ttracx/emerald, run:\n  blood build agent.main -o \"$$HOME/.blood/bin/emerald-agent\"")
+        return 127
+    }
+    become(agent, args)
+}
+
+/// Replaces this process with `program args...`, so exit codes, signals and terminals are its own.
+priv fn become(program: str, args: [str]) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.ProcSys } {
+    let argv: Vec<str> = [program.clone()]
     for a in args { argv.push(a.clone()) }
     try {
-        std.sys.exec_replace(engine, argv, std.sys.Env.snapshot())?
+        std.sys.exec_replace(program, argv, std.sys.Env.snapshot())?
         1
     } catch {
         std.os.Errno { code } => {
-            std.sys.Stdio.eprintln("emerald: could not start $engine (errno $code)")
+            std.sys.Stdio.eprintln("emerald: could not start $program (errno $code)")
             126
         }
     }
@@ -106,6 +120,7 @@ pub fn main() -> u8 {
         let argv = std.os.args()
         let verb = if argv.len() > 0 { argv[0].clone() } else { "" }
         if verb == "engine" { return run_engine(argv[1..argv.len()]) }
+        if verb == "agent" { return run_agent(argv[1..argv.len()]) }
         try {
             let rest: Vec<str> = if argv.len() > 1 { argv.slice(1, argv.len()) } else { [] }
             match run_own(verb, rest)? { .Some(code) => code, .None => run_engine(argv) }

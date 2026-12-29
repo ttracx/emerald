@@ -1,0 +1,314 @@
+/// The agent's promises: it stays in its folder, asks first, tells the truth about where work
+/// runs and what stopped, and its screens show all of that.
+namespace agent
+
+priv fn local() -> Endpoint { Endpoint { url: "http://127.0.0.1:9/v1", model: "test-model", key: "", place: .Local } }
+
+priv fn call(name: str, arguments: str) -> Event {
+    .Answered { reply: Reply { text: "", calls: [ToolCall { id: "c1", kind: "function", function: FunctionCall { name: name.clone(), arguments: arguments.clone() } }], cut: false } }
+}
+
+priv fn answer(text: str) -> Event { .Answered { reply: Reply { text: text.clone(), calls: [], cut: false } } }
+
+priv fn sent(job: Option<Job>) -> str { match job { .Some(.Think { body }) => body.clone(), _ => "" } }
+
+test "the address decides the place, and doubtful addresses are refused" {
+    assert endpoint("http://127.0.0.1:11434/v1/", "m", "")?.place == .Local
+    assert endpoint("http://127.0.0.1:11434/v1/", "m", "")?.url == "http://127.0.0.1:11434/v1"
+    assert endpoint("http://[::1]:8080/v1", "m", "")?.place == .Local
+    assert endpoint("http://localhost/v1", "gpt-oss:120b-cloud", "")?.place == .Hosted { provider: "Ollama Cloud" }
+    assert endpoint("http://thoxmini.local:8080/v1", "m", "")?.place == .Mesh { device: "thoxmini.local" }
+    assert endpoint("http://192.168.1.20/v1", "m", "")?.place == .Mesh { device: "192.168.1.20" }
+    for bad in ["https://api.example.com/v1", "http://api.example.com/v1", "http://8.8.8.8/v1", "http://localhost.example.com/v1", "http://127.0.0.1@example.com/v1", "http://127.0.0.1.example.com", "ftp://localhost", "http://"] {
+        assert (try endpoint(bad, "m", "")) is .Err(.Usage { .. })
+    }
+    assert (try endpoint("http://localhost", " ", "")) is .Err(.Usage { .. })
+}
+
+test "a reply is read in the shapes servers send" {
+    let r = read_reply("{\"id\":\"x\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}")?
+    assert r.text == "" && r.calls.len() == 1 && r.calls[0].id == "call_0" && r.calls[0].function.name == "read_file"
+    assert read_reply("{\"choices\":[{\"message\":{\"content\":\" hi \"},\"finish_reason\":\"length\"}]}")? == Reply { text: "hi", calls: [], cut: true }
+    assert read_reply("{\"choices\":[{\"message\":{\"content\":\"<think>hm</think>\\n\\nYes.\"}}]}")?.text == "Yes."
+    for bad in ["", "<html>", "{\"choices\":[]}", "{\"error\":\"no\"}"] { assert (try read_reply(bad)) is .Err(.Failed { .. }) }
+}
+
+test "a request is valid JSON whatever the person typed" {
+    let body = request_body("m\"", [says("user", "a \"quote\"\n\\ and \u{1}")], TOOLS_JSON)
+    let _ = std.json.format_pretty(body)?
+    assert body.contains("\"tools\":[") && !body.contains("tool_call_id")
+}
+
+test "paths stay in the workspace, and secrets and Git stay closed" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/work/src")?
+        std.sys.Fs.make_dir_all("/work-other")?
+        std.sys.write_text("/work/src/a.txt", "one\n")?
+        std.sys.write_text("/work-other/b.txt", "no\n")?
+        std.sys.Fs.symlink("/work-other", "/work/link")?
+        assert inside("/work", "src/a.txt")? == "/work/src/a.txt"
+        assert inside("/work", "new/deep/file.txt")? == "/work/new/deep/file.txt"
+        for bad in ["../work-other/b.txt", "/work-other/b.txt", "/etc/passwd", "src/../../work-other/b.txt", "link/b.txt", "link/new.txt", ".git/config", "src/.git/hooks/x", ".env", "src/.env.local", "deploy.pem", "id_ed25519"] {
+            assert (try inside("/work", bad)) is .Err(.Failed { .. })
+        }
+        assert inside("/work", ".env.example")? == "/work/.env.example"
+    }
+}
+
+test "looking tools answer, and say when they leave something out" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w/node_modules")?
+        std.sys.write_text("/w/a.txt", "alpha\nneedle here\n")?
+        std.sys.write_text("/w/node_modules/b.txt", "needle\n")?
+        std.sys.write_text("/w/.env", "needle=1\n")?
+        assert plan("/w", FunctionCall { name: "search", arguments: "{\"text\":\"needle\"}" }) == .Found { text: "a.txt:2: needle here\n" }
+        assert plan("/w", FunctionCall { name: "read_file", arguments: "{\"path\":\"a.txt\",\"from\":2}" }) == .Found { text: "2: needle here\n3: \n" }
+        assert plan("/w", FunctionCall { name: "read_file", arguments: "not json" }) is .Refused { .. }
+        assert plan("/w", FunctionCall { name: "delete_all", arguments: "{}" }) is .Refused { .. }
+        assert clip(std.text.repeat("word\n", 5000)).contains("[cut here: ")
+    }
+}
+
+test "nothing is written before a yes, and undo puts it back" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        std.sys.write_text("/w/a.txt", "one\ntwo\n")?
+        let s = Session.new("/w", local(), false)
+        assert s.submit("fix it") is .Some(.Think { .. })
+        assert s.take(call("edit_file", "{\"path\":\"a.txt\",\"old\":\"two\",\"new\":\"TWO\"}")) is .None
+        assert s.phase is .Asking { ask: .Edit { .. } } && std.sys.Fs.read_text("/w/a.txt")? == "one\ntwo\n"
+        assert s.decide(true) is .Some(.Think { .. })
+        assert std.sys.Fs.read_text("/w/a.txt")? == "one\nTWO\n"
+        assert s.take(answer("Done.")) is .None && s.phase is .Idle
+        s.undo()
+        assert std.sys.Fs.read_text("/w/a.txt")? == "one\ntwo\n" && s.changes.len() == 0
+    }
+}
+
+test "a claim of a change that never happened is contradicted" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        std.sys.write_text("/w/a.txt", "x x")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        let _ = s.take(call("edit_file", "{\"path\":\"a.txt\",\"old\":\"x\",\"new\":\"y\"}"))
+        let _ = s.take(answer("I changed a.txt."))
+        assert s.log[s.log.len() - 1].voice == .Problem && s.log[s.log.len() - 1].text.starts_with("No file was changed.")
+        let _ = s.submit("all of them")
+        let _ = s.take(call("edit_file", "{\"path\":\"a.txt\",\"old\":\"x\",\"new\":\"y\",\"all\":true}"))
+        let _ = s.decide(true)
+        let _ = s.take(answer("Done."))
+        assert std.sys.Fs.read_text("/w/a.txt")? == "y y"
+        assert s.log[s.log.len() - 1].text == "1 edit made. No command was run to check it."
+    }
+}
+
+test "a no reaches the model as a no" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        let _ = s.take(call("run", "{\"command\":\"rm -r .\"}"))
+        assert s.phase == .Asking { ask: .Command { command: "rm -r ." } }
+        assert sent(s.decide(false)).contains("The person did not allow this command.")
+    }
+}
+
+test "a file that changed during the decision is left alone, by the edit and by undo" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        std.sys.write_text("/w/a.txt", "one")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        let _ = s.take(call("write_file", "{\"path\":\"a.txt\",\"text\":\"agent\"}"))
+        std.sys.write_text("/w/a.txt", "person")?
+        assert sent(s.decide(true)).contains("Not written")
+        assert std.sys.Fs.read_text("/w/a.txt")? == "person"
+        let _ = s.take(call("write_file", "{\"path\":\"a.txt\",\"text\":\"agent\"}"))
+        let _ = s.decide(true)
+        let _ = s.take(answer("ok"))
+        std.sys.write_text("/w/a.txt", "person again")?
+        s.undo()
+        assert std.sys.Fs.read_text("/w/a.txt")? == "person again" && s.changes.len() == 1
+    }
+}
+
+test "nothing leaves the machine until the person has seen what and where" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let far = Endpoint { place: .Hosted { provider: "Ollama Cloud" }, ..local() }
+        let s = Session.new("/w", far, false)
+        assert s.submit("secret plan") is .None && s.phase is .Asking { ask: .Leave { .. } }
+        assert s.decide(false) is .None && s.phase is .Idle
+        assert s.submit("second") is .None
+        let body = sent(s.decide(true))
+        assert body.contains("second") && !body.contains("secret plan")
+        let _ = s.take(answer("hi"))
+        assert s.submit("third") is .Some(_)
+    }
+}
+
+test "stopping lasts until the work has ended, and leaves a conversation that can go on" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        s.stop()
+        assert s.phase is .Stopping { .. } && status(s, 0).contains("Stopping")
+        assert s.take(answer("late")) is .None && s.phase is .Idle
+        assert !s.log.any({ e => e.text == "late" })
+        let _ = s.submit("again")
+        let _ = s.take(call("run", "{\"command\":\"make\"}"))
+        let _ = s.decide(true)
+        s.stop()
+        assert s.take(.Ran { output: "[exit code 0]" }) is .None && s.phase is .Idle
+        assert sent(s.submit("more")).contains("exit code 0")
+    }
+}
+
+test "a failure keeps the message, and retry sends it again" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("my question")
+        assert s.take(.Failed { reason: "no route" }) is .None && s.phase is .Idle
+        assert sent(s.retry()).contains("my question")
+        let _ = s.take(answer("done"))
+        assert s.retry() is .None && s.log.any({ e => e.text.contains("without looking") })
+    }
+}
+
+test "a model that never finishes is stopped, and a one-shot question can't change anything" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), true)
+        let next = s.submit("go")
+        let turns = 0u64
+        while next is .Some(_) { turns += 1; next = s.take(call("write_file", "{\"path\":\"a\",\"text\":\"x\"}")) }
+        assert turns == TURN_LIMIT && s.phase is .Idle && s.log.any({ e => e.voice == .Problem })
+        assert !std.sys.Fs.exists("/w/a")?
+    }
+}
+
+test "the checker finds each fault, allows a stated exception, and only blames the change" {
+    let retired = std.text.join(["color: #10", "B981"], "")
+    assert review_text(retired).any({ f => f.rule == "S1" })
+    assert review_text("$retired /* standards: allow S1 */") == []
+    assert review_text("a { outline: none }").any({ f => f.rule == "S2" && f.line == 1 })
+    assert review_text("a { outline: none }\na:focus-visible { outline: 2px solid }") == []
+    assert review_text("ok\n\u{1F680} launch").any({ f => f.rule == "S4" && f.line == 2 })
+    assert review_text(std.text.join(["key = sk-", "abcdefghijklmnop1234"], "")).any({ f => f.rule == "C3" })
+    assert review_text("task-abcdefghijklmnopqrstuv and risk-assessment-of-the-thing") == []
+    let c = Change { path: "a.css", full: "/a.css", before: .Some(retired.clone()), after: "$retired\na { outline: none }" }
+    let found = new_findings(c)
+    assert found.len() == 1 && found[0].rule == "S2"
+}
+
+priv fn shown(s: Session, mut look: Look, cols: u16, rows: u16) -> str {
+    let app = tui.TestApp.new<Msg>(cols, rows)
+    app.draw { mut v => draw(s, mut look, mut v) }
+    app.text()
+}
+
+test "the screen names the place, the state and the change, at every size" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let look = Look.new(true)
+        let first = shown(s, mut look, 80, 24)
+        assert first.contains("Emerald Agent") && first.contains("Local") && first.contains("Ready") && first.contains("What should we work on?")
+        let _ = s.submit("hello")
+        assert shown(s, mut look, 80, 24).contains("Waiting for test-model")
+        let _ = s.take(call("write_file", "{\"path\":\"a.txt\",\"text\":\"brand new\"}"))
+        let ask = shown(s, mut look, 80, 24)
+        assert ask.contains("Create a.txt?") && ask.contains("+ brand new") && ask.contains("Don't allow") && ask.contains("Allow this change")
+        assert shown(s, mut look, 130, 40).contains("/rules")
+        look.panel = true
+        assert shown(s, mut look, 100, 40).contains("Make recovery part of the story") && shown(s, mut look, 80, 14).contains("More in a taller window")
+        look.panel = false
+        for (c, r) in [(20u16, 6u16), (40, 10), (60, 16), (200, 60), (1, 1)] { let _ = shown(s, mut look, c, r) }
+    }
+}
+
+test "the first focus is on the refusal, so Enter alone never approves" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        let _ = s.take(call("run", "{\"command\":\"make\"}"))
+        let look = Look.new(true)
+        let app = tui.TestApp.new<Msg>(80, 24)
+        app.draw { mut v => draw(s, mut look, mut v) }
+        let .Some(i) = app.press(terminal.KEY_ENTER, 0) else { assert false; return }
+        assert app.rt.view.msgs[i.to_u64()] == Msg.Refuse
+        assert app.contains("> Don't allow") && !app.contains("> Allow once")
+        let _ = app.press(terminal.KEY_TAB, 0)
+        app.draw { mut v => draw(s, mut look, mut v) }
+        assert app.contains("> Allow once") && !app.contains("> Don't allow")
+    }
+}
+
+test "a long change can be read to its end before deciding" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        let body = ""
+        for i in 0..80 { body.push("line $i\\n") }
+        let _ = s.take(call("write_file", "{\"path\":\"a.txt\",\"text\":\"$body\"}"))
+        let look = Look.new(true)
+        assert shown(s, mut look, 80, 24).contains("PgDn shows them")
+        look.down = 999
+        let end = shown(s, mut look, 80, 24)
+        assert end.contains("line 79") && end.contains("That is all of it")
+    }
+}
+
+test "a command is shown exactly as it will run" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        let _ = s.submit("go")
+        let _ = s.take(call("run", "{\"command\":\"printf 'a\\\\tb'\"}"))
+        assert shown(s, mut Look.new(true), 80, 24).contains("$$ printf 'a\\tb'")
+    }
+}
+
+test "output from a command can't drive the terminal" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        let s = Session.new("/w", local(), false)
+        s.note(.Ran, "\u{1b}]0;owned\u{7}\u{1b}[2Jhello")
+        let look = Look.new(true)
+        let app = tui.TestApp.new<Msg>(80, 24)
+        app.draw { mut v => draw(s, mut look, mut v) }
+        assert !app.ansi_str().contains("\u{1b}]0;owned") && !app.ansi_str().contains("\u{1b}[2Jhello") && app.contains("hello")
+    }
+}
+
+test "a review starts pending, and changing the design voids its evidence" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/r")?
+        std.sys.write_text("/r/page.html", "<p>one</p>")?
+        start_review(Start { product: "Page", task: "Find the price", source: "/r/page.html", out: "/r/out" })?
+        assert (try start_review(Start { product: "Page", task: "Find the price", source: "/r/page.html", out: "/r/out" })) is .Err(.Failed { .. })
+        let text = std.sys.Fs.read_text("/r/out/review.json")?
+        let o = check_review("/r/out", text)?
+        assert o.errors.len() == 0 && o.pending.len() == 1 && !o.released
+        std.sys.write_text("/r/out/candidate/page.html", "<p>two</p>")?
+        assert check_review("/r/out", text)?.errors.len() == 1
+        let r = std.json.decode<Review>(pin_review("/r/out", text)?)?
+        std.sys.write_text("/r/out/log.txt", "seen")?
+        let evidence = "{\"check_id\":\"d\",\"kind\":\"digital\",\"class\":\"SIMULATED\",\"result\":\"pass\",\"candidate_sha256\":\"${r.candidate.sha256}\",\"method\":\"m\",\"observation\":\"o\",\"payload\":{\"path\":\"log.txt\",\"sha256\":\"${digest(std.bytes.of_str("seen"))}\"}}"
+        std.sys.write_text("/r/out/w.json", evidence)?
+        r.checks.push(Claim { id: "d", kind: "digital", claim: "c", status: "pass", next: .None, witness: .Some(FileRef { path: "w.json", sha256: digest(std.bytes.of_str(evidence)) }) })
+        assert check_review("/r/out", std.json.encode(r))?.passed == ["d"]
+        std.sys.write_text("/r/out/candidate/page.html", "<p>three</p>")?
+        let after = check_review("/r/out", pin_review("/r/out", std.json.encode(r))?)?
+        assert after.passed == [] && after.errors.len() == 1 && after.errors[0].contains("different version")
+        r.checks[1].kind = "bench"
+        r.release = true
+        assert check_review("/r/out", std.json.encode(r))?.errors.len() >= 1
+        assert digest([]) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+}

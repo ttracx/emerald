@@ -1,0 +1,237 @@
+/// What the model may do: look at the workspace freely, and ask before changing it or running
+/// anything. Paths are held inside the workspace after links are followed.
+namespace agent
+
+/// The most text one result gives back to the model.
+pub const RESULT_LIMIT: u64 = 12000
+/// The largest file these tools read or change.
+priv const FILE_LIMIT: u64 = 1048576
+/// The most files a search opens.
+priv const SEARCH_FILES: u64 = 4000
+
+/// The tools as the model sees them.
+pub const TOOLS_JSON: str = r#"[
+{"type":"function","function":{"name":"list_files","description":"List a folder in the workspace.","parameters":{"type":"object","properties":{"path":{"type":"string","description":"Folder, relative to the workspace. Use . for the top."}},"required":["path"]}}},
+{"type":"function","function":{"name":"read_file","description":"Read a text file with line numbers.","parameters":{"type":"object","properties":{"path":{"type":"string"},"from":{"type":"integer","description":"First line to read. Starts at 1."}},"required":["path"]}}},
+{"type":"function","function":{"name":"search","description":"Find lines that contain some text.","parameters":{"type":"object","properties":{"text":{"type":"string"},"path":{"type":"string","description":"Folder to search. Use . for everything."}},"required":["text"]}}},
+{"type":"function","function":{"name":"edit_file","description":"Replace one exact piece of text in a file. The person approves it first.","parameters":{"type":"object","properties":{"path":{"type":"string"},"old":{"type":"string","description":"Text to replace, exactly as it is in the file. It must appear once, unless all is true."},"new":{"type":"string"},"all":{"type":"boolean","description":"Replace every place the text appears."}},"required":["path","old","new"]}}},
+{"type":"function","function":{"name":"write_file","description":"Create a file or replace all of it. The person approves it first.","parameters":{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["path","text"]}}},
+{"type":"function","function":{"name":"run","description":"Run a shell command in the workspace, such as a test. The person approves it first.","parameters":{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}}}
+]"#
+
+@derive(std.Json)
+priv struct Args {
+    @std.Json(default: true) priv path: Option<str>,
+    @std.Json(default: true) priv from: Option<u64>,
+    @std.Json(default: true) priv text: Option<str>,
+    @std.Json(default: true) priv old: Option<str>,
+    @std.Json(default: true) priv new: Option<str>,
+    @std.Json(default: true) priv all: Option<bool>,
+    @std.Json(default: true) priv command: Option<str>,
+}
+
+/// A change to one file. `before` is `None` for a file that doesn't exist yet.
+@derive(Eq)
+pub struct Change { pub path: str, pub full: str, pub before: Option<str>, pub after: str }
+
+/// What has to happen for one tool call.
+@derive(Eq)
+pub enum Step {
+    /// It only looked; this is what it found.
+    Found { text: str }
+    /// It was refused, or could not be done.
+    Refused { reason: str }
+    /// A person has to approve this change.
+    Change { change: Change }
+    /// A person has to approve this command.
+    Command { command: str }
+}
+
+/// `text` cut to [[RESULT_LIMIT]] at a line end, saying so.
+pub fn clip(text: str) -> str {
+    if text.len() <= RESULT_LIMIT { return text.clone() }
+    let end = RESULT_LIMIT
+    while end > 0 && text.byte(end - 1) != '\n' { end -= 1 }
+    if end == 0 { end = RESULT_LIMIT; while end > 0 && !text.is_char_boundary(end) { end -= 1 } }
+    "${text[0..end]}[cut here: ${text.len() - end} more bytes]"
+}
+
+/// Whether `path` names a file that usually holds secrets.
+priv fn keeps_secrets(path: str) -> bool {
+    let leaf = (try std.path.file_name(path)).ok() ?? path
+    let low = leaf.lower()
+    if low.ends_with(".example") || low.ends_with(".sample") { return false }
+    low == ".env" || low.starts_with(".env.") || low.ends_with(".pem") || low.ends_with(".key") || low.ends_with(".p12") || low.starts_with("id_rsa") || low.starts_with("id_ed25519") || low == ".netrc" || low == "credentials"
+}
+
+/// `path` as a full path inside `root`, following links. Fails with the reason when it leaves the
+/// workspace, belongs to Git, or usually holds secrets.
+pub fn inside(root: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    let full = std.path.normalize(if path.starts_with("/") { path.clone() } else { std.path.join(root, path) })
+    // A file that doesn't exist yet can't be followed, so follow its nearest folder that does.
+    let known = full.clone()
+    let rest = ""
+    while !(try { std.sys.Fs.exists(known)? } catch { std.sys.IoError { .. } => false }) {
+        let up = (try std.path.parent(known)).ok() ?? "/"
+        if up == known { break }
+        rest = "${known[up.len()..known.len()]}$rest"
+        known = up
+    }
+    let real = try { std.sys.Fs.resolve(known)? } catch { std.sys.IoError { kind, .. } => fail Fault.Failed { message: "$path could not be opened ($kind)" } }
+    let final = std.path.normalize("$real$rest")
+    if final != root && !final.starts_with(if root == "/" { "/" } else { "$root/" }) {
+        fail Fault.Failed { message: "$path is outside the workspace" }
+    }
+    let within = "/${std.path.relative(root, final)}/"
+    if within.contains("/.git/") { fail Fault.Failed { message: "$path belongs to Git; use a git command instead" } }
+    if keeps_secrets(final) { fail Fault.Failed { message: "$path usually holds secrets, so the agent does not open it" } }
+    final
+}
+
+priv fn read_whole(full: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    try {
+        let stat = std.sys.Fs.stat(full)?
+        if !(stat.kind is .File) { fail Fault.Failed { message: "$path is not a file" } }
+        if stat.len > FILE_LIMIT { fail Fault.Failed { message: "$path is larger than 1 MB" } }
+        std.sys.Fs.read_text(full)?
+    } catch {
+        std.sys.IoError { kind, .. } => fail Fault.Failed { message: "$path could not be read ($kind)" }
+        std.Malformed { .. } => fail Fault.Failed { message: "$path is not a text file" }
+        Fault.Failed { message } => fail Fault.Failed { message }
+        Fault.Usage { message } => fail Fault.Usage { message }
+    }
+}
+
+priv fn skipped(name: str) -> bool {
+    match name { ".git" | "node_modules" | "target" | "dist" | "build" | ".next" | "__pycache__" | ".venv" => true, _ => false }
+}
+
+priv fn list_files(full: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    let names: Vec<str> = []
+    for e in (try { std.sys.Fs.list(full)? } catch { std.sys.IoError { kind, .. } => fail Fault.Failed { message: "$path could not be listed ($kind)" } }) {
+        names.push(if e.kind is .Dir { "${e.name}/" } else { e.name.clone() })
+    }
+    names.sort()
+    if names.len() == 0 { "(empty)" } else { std.text.join(names, "\n") }
+}
+
+priv fn read_lines(full: str, path: str, from: u64) -> str needs { std.sys.Fs } fails { Fault } {
+    let lines = read_whole(full, path)?.split("\n")
+    let out = ""
+    let first = if from == 0 { 1 } else { from }
+    if first > lines.len() { fail Fault.Failed { message: "$path has ${lines.len()} lines" } }
+    for i in (first - 1)..lines.len() {
+        if out.len() > RESULT_LIMIT - 200 { out.push("[stopped at line $i; read on with from=${i + 1}]"); break }
+        out.push("${i + 1}: ${lines[i]}\n")
+    }
+    out
+}
+
+priv fn search(root: str, full: str, text: str) -> str needs { std.sys.Fs } fails { Fault } {
+    if text == "" { fail Fault.Failed { message: "there is nothing to search for" } }
+    let out = ""
+    let opened = 0u64
+    let dirs: Vec<str> = [full.clone()]
+    while dirs.len() > 0 {
+        let dir = (try dirs.pop()).ok() ?? ""
+        let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => { out.push("[could not open ${std.path.relative(root, dir)}]\n"); [] } }
+        for e in entries {
+            let at = std.path.join(dir, e.name)
+            if e.kind is .Dir { if !skipped(e.name) { dirs.push(at) }; continue }
+            if !(e.kind is .File) || keeps_secrets(at) { continue }
+            opened += 1
+            if opened > SEARCH_FILES { return "$out[stopped after $SEARCH_FILES files; search a smaller folder]" }
+            let body = try { read_whole(at, at)? } catch { Fault.Failed { .. } => continue, Fault.Usage { .. } => continue }
+            if !body.contains(text) { continue }
+            let n = 0u64
+            for line in body.split("\n") {
+                n += 1
+                if line.contains(text) { out.push("${std.path.relative(root, at)}:$n: ${line.trim()}\n") }
+                if out.len() > RESULT_LIMIT { return "${clip(out)}\n[more matches; use a longer text]" }
+            }
+        }
+    }
+    if out == "" { "No line contains that text." } else { out }
+}
+
+/// Works out one call. Looking happens here and now; anything else comes back for approval.
+pub fn plan(root: str, call: FunctionCall) -> Step needs { std.sys.Fs } {
+    try { plan_or_fail(root, call)? } catch { Fault.Failed { message } => .Refused { reason: message }, Fault.Usage { message } => .Refused { reason: message } }
+}
+
+priv fn plan_or_fail(root: str, call: FunctionCall) -> Step needs { std.sys.Fs } fails { Fault } {
+    let a = try { std.json.decode<Args>(if call.arguments.trim() == "" { "{}" } else { call.arguments })? } catch {
+        bad => fail Fault.Failed { message: "the arguments of ${call.name} were not readable JSON (${bad.format()})" }
+    }
+    let path = a.path ?? "."
+    match call.name {
+        "list_files" => .Found { text: clip(list_files(inside(root, path)?, path)?) }
+        "read_file" => .Found { text: read_lines(inside(root, path)?, path, a.from ?? 1)? }
+        "search" => .Found { text: search(root, inside(root, path)?, a.text ?? "")? }
+        "edit_file" => {
+            let full = inside(root, path)?
+            let before = read_whole(full, path)?
+            let old = a.old ?? ""
+            let new = a.new ?? ""
+            let times = if old == "" { 0 } else { std.text.count(before, old) }
+            if times == 0 { fail Fault.Failed { message: "the text to replace is not in $path; read the file and copy it exactly" } }
+            if times > 1 && !(a.all ?? false) { fail Fault.Failed { message: "the text to replace appears $times times in $path; include more of the lines around it, or set all to true to change every one" } }
+            if old == new { fail Fault.Failed { message: "the new text is the same as the old" } }
+            .Change { change: Change { path: std.path.relative(root, full), full, after: before.replace(old, new), before: .Some(before) } }
+        }
+        "write_file" => {
+            let full = inside(root, path)?
+            if full == root { fail Fault.Failed { message: "write_file needs the path of a file" } }
+            let before: Option<str> = if (try { std.sys.Fs.exists(full)? } catch { std.sys.IoError { .. } => false }) { .Some(read_whole(full, path)?) } else { .None }
+            let after = match a.text { .Some(t) => t.clone(), .None => fail Fault.Failed { message: "write_file needs text" } }
+            if before == .Some(after.clone()) { fail Fault.Failed { message: "$path already says exactly that" } }
+            .Change { change: Change { path: std.path.relative(root, full), full, before, after } }
+        }
+        "run" => {
+            let command = (a.command ?? "").trim().clone()
+            if command == "" { fail Fault.Failed { message: "run needs a command" } }
+            .Command { command }
+        }
+        other => fail Fault.Failed { message: "there is no tool called $other" }
+    }
+}
+
+/// What the file `change` is about holds now; `None` when it isn't there.
+priv fn now_holds(change: Change) -> Option<str> needs { std.sys.Fs } fails { Fault } {
+    if (try { std.sys.Fs.exists(change.full)? } catch { std.sys.IoError { .. } => false }) { .Some(read_whole(change.full, change.path)?) } else { .None }
+}
+
+/// Writes an approved change, unless the file is no longer what the person was shown.
+pub fn apply(change: Change) needs { std.sys.Fs } fails { Fault } {
+    if now_holds(change)? != change.before { fail Fault.Failed { message: "${change.path} changed while you were deciding, so nothing was written" } }
+    try {
+        if (try std.path.parent(change.full)).ok() is .Some(dir) { std.sys.Fs.make_dir_all(dir)? }
+        std.sys.write_text(change.full, change.after)?
+    } catch { std.sys.IoError { kind, .. } => fail Fault.Failed { message: "${change.path} could not be written ($kind)" } }
+}
+
+/// Puts back what `change` replaced, unless someone has edited the file since.
+pub fn undo(change: Change) needs { std.sys.Fs } fails { Fault } {
+    if now_holds(change)? != .Some(change.after.clone()) { fail Fault.Failed { message: "${change.path} was edited after the agent wrote it, so it was left alone" } }
+    try {
+        match change.before { .Some(text) => std.sys.write_text(change.full, text)?, .None => std.sys.Fs.remove(change.full)? }
+    } catch { std.sys.IoError { kind, .. } => fail Fault.Failed { message: "${change.path} could not be put back ($kind)" } }
+}
+
+/// How long a command may take before it is stopped.
+pub const COMMAND_SECONDS: u64 = 120
+
+/// Runs an approved command in `root` and gives back its result for the model and the screen.
+pub fn run_command(root: str, command: str) -> str needs { std.sys.Process } {
+    let cmd = std.sys.command("sh")
+    std.sys.arg(mut cmd, "-c")
+    std.sys.arg(mut cmd, command)
+    std.sys.in_dir(mut cmd, root)
+    cmd.stderr = .MergeStdout
+    cmd.timeout_ns = COMMAND_SECONDS * 1_000_000_000
+    try {
+        let out = std.sys.Process.run_status(cmd)?
+        let status = match out.status { .Code { code } => "exit code $code", .Signal { number } => "stopped by signal $number", .Unknown => "exit code unknown" }
+        "[$status]\n${clip(out.stdout)}"
+    } catch { std.sys.IoError { kind, .. } => if kind is .TimedOut { "[stopped after $COMMAND_SECONDS seconds; its output was lost]" } else { "[could not start: $kind]" } }
+}

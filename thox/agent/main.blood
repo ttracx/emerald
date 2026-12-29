@@ -1,0 +1,362 @@
+/// Entry point: the terminal conversation, the one-shot question, the standards checker and the
+/// design reviews. One background task talks to the model and runs approved commands.
+namespace agent
+
+pub const VERSION: str = "0.1.0"
+
+const USAGE: str = r#"usage: emerald-agent [FOLDER] [--model NAME] [--url URL] [--light]
+       emerald-agent ask "QUESTION" [--root FOLDER] [--model NAME] [--url URL]
+       emerald-agent lint PATH...
+       emerald-agent rules
+       emerald-agent review new --product NAME --task TASK --source FILE --out FOLDER
+       emerald-agent review pin REVIEW.json
+       emerald-agent review check REVIEW.json
+
+  (none)   work on a folder with the agent; it asks before it changes or runs anything
+  ask      answer one question about a folder; it can't change or run anything
+  lint     check files against the THOX standards a program can check
+  rules    print the standards
+  review   compare two versions of a design, and check what the evidence supports
+
+The model has to speak the OpenAI chat format, as Ollama, llama.cpp and vLLM do.
+  EMERALD_AGENT_MODEL   model name, if --model is not given
+  EMERALD_AGENT_URL     address, if --url is not given (http://127.0.0.1:11434/v1)
+  EMERALD_AGENT_KEY     key, if the server wants one
+
+Exit codes: 0 done, 1 it ran and failed or found problems, 2 the request was not understood.
+"#
+
+const HELP: str = "Enter sends. Shift+Enter or Ctrl+J starts a new line. PgUp and PgDn scroll.
+/undo    take back the agent's last change
+/retry   ask again after a failure
+/rules   show or hide the standards
+/theme   switch between dark and light
+/clear   start over; files stay as they are
+/quit    leave (or press Ctrl+C twice)"
+
+/// Options after a verb: words, and `--name value` pairs.
+struct Options { words: Vec<str>, named: Map<str, str>, light: bool }
+
+fn options(args: [str], allowed: [str]) -> Options fails { Fault } {
+    let out = Options { words: [], named: Map.new(), light: false }
+    let i = 0u64
+    while i < args.len() {
+        let a = args[i].clone()
+        i += 1
+        if a == "--light" { out.light = true; continue }
+        if !a.starts_with("--") { out.words.push(a); continue }
+        let name = a[2..a.len()].clone()
+        if !allowed.any({ x => x == name }) { fail Fault.Usage { message: "unknown option $a" } }
+        if i >= args.len() { fail Fault.Usage { message: "$a needs a value" } }
+        out.named.insert(name, args[i].clone())
+        i += 1
+    }
+    out
+}
+
+fn setting(o: Options, name: str, variable: str, fallback: str) -> str needs { std.sys.Env } {
+    match o.named.lookup(name) { .Some(v) => v.clone(), .None => try { std.os.env(variable)? } catch { NotFound { .. } => fallback.clone() } }
+}
+
+fn endpoint_from(o: Options) -> Endpoint needs { std.sys.Env } fails { Fault } {
+    endpoint(setting(o, "url", "EMERALD_AGENT_URL", "http://127.0.0.1:11434/v1"), setting(o, "model", "EMERALD_AGENT_MODEL", ""), setting(o, "", "EMERALD_AGENT_KEY", ""))?
+}
+
+fn workspace(path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    try {
+        let full = std.sys.Fs.resolve(path)?
+        if !(std.sys.Fs.stat(full)?.kind is .Dir) { fail Fault.Usage { message: "$path is not a folder" } }
+        full
+    } catch {
+        std.sys.IoError { kind, .. } => fail Fault.Usage { message: "$path could not be opened ($kind)" }
+        Fault.Usage { message } => fail Fault.Usage { message }
+        Fault.Failed { message } => fail Fault.Failed { message }
+    }
+}
+
+/// How long to wait for one answer. A large model on a small machine can take minutes.
+priv const ANSWER_MS: u64 = 900_000
+
+/// Asks the model once.
+pub fn ask_model(at: Endpoint, body: str) -> Event needs { http.Client } {
+    try {
+        let req = http.ClientRequest.post("${at.url}/chat/completions").with_json_body(body)
+            .with_timeout(http.ClientTimeout { connect_ms: 10_000, headers_ms: ANSWER_MS, total_ms: ANSWER_MS, idle_ms: ANSWER_MS })
+        if at.key != "" { req = req.with_bearer(at.key)? }
+        let resp = http.Client.execute(req)?
+        let text = std.text.from_utf8_lossy(resp.body)
+        if resp.status != 200 {
+            let end = std.num.min<u64>(text.len(), 300)
+            while end > 0 && !text.is_char_boundary(end) { end -= 1 }
+            return .Failed { reason: "The model's server answered ${resp.status}: ${text[0..end].trim()}" }
+        }
+        .Answered { reply: read_reply(text)? }
+    } catch {
+        http.InvalidHeader.EmptyName | http.InvalidHeader.BadNameByte { .. } | http.InvalidHeader.BadValueByte { .. } | http.InvalidHeader.EmptyBearerToken => .Failed { reason: "EMERALD_AGENT_KEY has characters that can't be sent. Check that it was copied whole." }
+        Fault.Failed { message } => .Failed { reason: "Could not use the answer: $message." }
+        Fault.Usage { message } => .Failed { reason: message }
+        err => .Failed { reason: "Could not reach ${at.model} at ${at.url}: ${err.describe()}." }
+    }
+}
+
+/// Runs a session to its end without a screen.
+fn run_quietly(mut s: Session, first: Option<Job>) needs { http.Client, std.sys.Fs, std.sys.Process } {
+    let next = first.clone()
+    while next is .Some(job) {
+        let event = match job { .Think { body } => ask_model(s.endpoint, body), .Run { command } => Event.Ran { output: run_command(s.root, command) } }
+        next = s.take(event)
+    }
+}
+
+fn cmd_ask(args: [str]) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    let o = options(args, ["root", "model", "url", "send-to"])?
+    if o.words.len() != 1 { fail Fault.Usage { message: "ask: put the question in quotes" } }
+    let at = endpoint_from(o)?
+    // Without a screen there is nobody to ask, so leaving the machine has to be named up front.
+    if at.place.leaves_device() && o.named.lookup("send-to") != .Some(at.place.name()) {
+        fail Fault.Usage { message: "ask: this sends the question and any files it reads to ${at.place.name()}. If that is right, add --send-to \"${at.place.name()}\"" }
+    }
+    let s = Session.new(workspace(match o.named.lookup("root") { .Some(r) => r.clone(), .None => "." })?, at, true)
+    let job = s.submit(o.words[0])
+    if s.phase is .Asking { .. } { job = s.decide(true) }
+    run_quietly(mut s, job)
+    let answer = ""
+    // What it looked at goes to the error stream, so the answer can be piped on its own.
+    for e in s.log {
+        match e.voice { .Agent => { answer = e.text.clone() }, .You => {}, _ => std.sys.Stdio.eprintln(e.text) }
+    }
+    if answer == "" { return 1 }
+    std.sys.Stdio.write_out("$answer\n")?
+    0
+}
+
+/// Checks one path, or every text file under a folder. Gives back how many problems it printed.
+fn lint_path(path: str, named: bool) -> u64 needs { std.sys.Fs, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    let kind = std.sys.Fs.stat(path)?.kind
+    if kind is .Dir {
+        let total = 0u64
+        for e in std.sys.Fs.list(path)? { if !skipped(e.name) && !(e.kind is .Symlink) { total += lint_path(std.path.join(path, e.name), false)? } }
+        return total
+    }
+    if !(kind is .File) { return 0 }
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.Malformed { .. } => { if named { fail Fault.Failed { message: "$path is not a text file" } }; return 0 }
+        e => fail e
+    }
+    let found = review_text(text)
+    std.sys.Stdio.write_out(describe(path, found))?
+    found.len()
+}
+
+fn cmd_lint(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    let o = options(args, [])?
+    if o.words.len() == 0 { fail Fault.Usage { message: "lint: name a file or folder" } }
+    let total = 0u64
+    for path in o.words { total += lint_path(path, true)? }
+    std.sys.Stdio.eprintln(if total == 0 { "No problems found. Rules a program can't check still need a person; see `emerald-agent rules`." } else { "$total to fix" })
+    if total == 0 { 0 } else { 1 }
+}
+
+fn cmd_rules() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for source in [Source.Code, Source.Screen, Source.Precision] {
+        std.sys.Stdio.write_out("${source.title()}\n")?
+        for r in rules() { if r.source == source { std.sys.Stdio.write_out("  ${r.id}  ${r.says}${if r.checked { "  [checked by lint]" } else { "" }}\n")? } }
+    }
+    0
+}
+
+fn cmd_review(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    if args.len() == 0 { fail Fault.Usage { message: "review: say new, pin or check" } }
+    let o = options(args[1..args.len()], ["product", "task", "source", "out"])?
+    if args[0] == "new" {
+        for name in ["product", "task", "source", "out"] { if o.named.lookup(name) is .None { fail Fault.Usage { message: "review new: --$name is missing" } } }
+        let out = (o.named.lookup("out") ?? "").clone()
+        start_review(Start { product: (o.named.lookup("product") ?? "").clone(), task: (o.named.lookup("task") ?? "").clone(), source: (o.named.lookup("source") ?? "").clone(), out: out.clone() })?
+        std.sys.Stdio.write_out("Review started in $out.\nRead brief.md, change the copy in candidate/, then run:\n  emerald-agent review pin $out/review.json\n  emerald-agent review check $out/review.json\n")?
+        return 0
+    }
+    if o.words.len() != 1 || !(args[0] == "pin" || args[0] == "check") { fail Fault.Usage { message: "review: say new, or give pin or check one review.json" } }
+    let file = std.sys.Fs.resolve(o.words[0])?
+    let dir = (try std.path.parent(file)).ok() ?? "/"
+    let text = std.text.from_utf8_lossy(std.sys.Fs.read(file)?)
+    if args[0] == "pin" {
+        std.sys.write_text(file, pin_review(dir, text)?)?
+        std.sys.Stdio.write_out("Recorded the candidate as it is now.\n")?
+        return 0
+    }
+    let result = check_review(dir, text)?
+    std.sys.Stdio.write_out(result.report())?
+    if result.errors.len() == 0 { 0 } else { 1 }
+}
+
+/// Everything the screen's callbacks share.
+struct App { s: Session, look: Look, quitting: bool, now_ns: u64 }
+
+/// Does what a typed line asks, and gives back work for the background task.
+fn say(mut a: App, line: str) -> (tui.Action, Option<Job>) needs { std.sys.Fs } {
+    a.look.back = 0
+    match line.trim() {
+        "/quit" | "/exit" => (.Quit, .None)
+        "/help" => { a.s.note(.Note, HELP); (.Redraw, .None) }
+        "/rules" => { a.look.panel = !a.look.panel; (.Redraw, .None) }
+        "/theme" => { a.look.dark = !a.look.dark; a.look.theme = if a.look.dark { txf.DARK } else { txf.LIGHT }; (.Redraw, .None) }
+        "/undo" => { a.s.undo(); (.Redraw, .None) }
+        "/retry" => (.Redraw, a.s.retry())
+        "/clear" => { a.s.clear(); (.Redraw, .None) }
+        other => if other.starts_with("/") && !other.contains(" ") && !other[1..other.len()].contains("/") {
+            a.s.note(.Problem, "There is no $other command. Type /help for the list.")
+            (.Redraw, .None)
+        } else { (.Redraw, a.s.submit(other)) }
+    }
+}
+
+/// Handles a key the buttons didn't take.
+fn on_key(mut a: App, ev: terminal.Event, rx: [u8]) -> (tui.Action, Option<Job>) needs { std.sys.Fs } {
+    match ev {
+        .Paste { span } => {
+            if a.s.phase is .Idle { let _ = a.look.input.paste(std.text.from_utf8_lossy(rx[span.off.to_u64()..(span.off + span.len).to_u64()])) }
+            return (.Redraw, .None)
+        }
+        .Key { code, mods, kind, .. } => {
+            if kind == terminal.KEY_RELEASE { return (.None, .None) }
+            if (mods & terminal.MOD_CTRL) != 0 && (code == 'c' || code == 'd') {
+                if a.quitting { return (.Quit, .None) }
+                a.quitting = true
+                a.s.stop()
+                a.s.note(.Note, "Press Ctrl+C again to leave.")
+                return (.Redraw, .None)
+            }
+            a.quitting = false
+            let asking = a.s.phase is .Asking { .. }
+            if code == terminal.KEY_PAGE_UP { if asking { a.look.down -= std.num.min<u64>(a.look.down, 8) } else { a.look.back += 8 }; return (.Redraw, .None) }
+            if code == terminal.KEY_PAGE_DOWN { if asking { a.look.down += 8 } else { a.look.back -= std.num.min<u64>(a.look.back, 8) }; return (.Redraw, .None) }
+            if code == terminal.KEY_ESCAPE {
+                if a.look.panel { a.look.panel = false; return (.Redraw, .None) }
+                if asking { return (.Redraw, a.s.decide(false)) }
+                a.s.stop()
+                return (.Redraw, .None)
+            }
+            if a.s.busy() { return (.None, .None) }
+            match a.look.input.handle_key(tui.KeyEvent { code, mods, kind }) {
+                .Submit => {
+                    let line = a.look.input.text().clone()
+                    a.look.input.clear()
+                    say(mut a, line)
+                }
+                _ => (.Redraw, .None)
+            }
+        }
+        .Mouse { kind, .. } => {
+            if kind == terminal.MOUSE_SCROLL_UP { a.look.back += 3; return (.Redraw, .None) }
+            if kind == terminal.MOUSE_SCROLL_DOWN { a.look.back -= std.num.min<u64>(a.look.back, 3); return (.Redraw, .None) }
+            (.None, .None)
+        }
+        _ => (.None, .None)
+    }
+}
+
+/// The background task: takes one job at a time and sends back what came of it. A `true` in
+/// `halts` ends a question to the model early; a command runs to its end or its time limit.
+fn work(root: str, at: Endpoint, jobs: std.sync.Channel<Job>, inbox: std.sync.Channel<Msg>, halts: std.sync.Channel<bool>, waker: terminal.Waker) needs { http.Client, std.sys.Process, std.tasks.Tasks, terminal.TermWakeSys } {
+    while (try jobs.recv()).ok() is .Some(job) {
+        // A stop meant for earlier work must not end this one.
+        while halts.try_recv() is .Ok(_) {}
+        let event = match job {
+            .Think { body } => race {
+                ask_model(at, body)
+                { let _ = (try halts.recv()).ok(); Event.Halted }
+            }
+            .Run { command } => Event.Ran { output: run_command(root, command) }
+        }
+        if inbox.send(Msg.FromWorker { event }) is .Err(_) { return }
+        waker.wake()
+    }
+}
+
+fn cmd_chat(args: [str]) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.tasks.Tasks, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, std.os.Libc, std.os.ExitCleanup } fails { Fault } {
+    let o = options(args, ["model", "url"])?
+    if o.words.len() > 1 { fail Fault.Usage { message: "name one folder" } }
+    let at = endpoint_from(o)?
+    let root = workspace(if o.words.len() == 1 { o.words[0].clone() } else { "." })?
+    if !std.sys.Stdio.is_tty(1) { fail Fault.Usage { message: "the conversation needs a terminal; use `emerald-agent ask` in a script" } }
+    let app = App { s: Session.new(root, at, false), look: Look.new(!o.light), quitting: false, now_ns: 0 }
+
+    // Ticks move the seconds in the status line; the screen is only redrawn, never polled.
+    let config = tui.RunConfig { title: "Emerald Agent", tick_ms: 1000 }
+    let rt = tui.Runtime.new<Msg>(80, 24, if o.light { ui.tokens.Theme.Light } else { ui.tokens.Theme.Dark }, terminal.caps_from_env(), config)
+    let wake = terminal.WakeChannel.open()
+    defer terminal.WakeChannel.close(move wake)
+    let waker = wake.waker()
+    let inbox = std.sync.Channel.new<Msg>(16)
+    defer std.sync.Channel.release(inbox)
+    let jobs = std.sync.Channel.new<Job>(4)
+    defer std.sync.Channel.release(jobs)
+    let halts = std.sync.Channel.new<bool>(4)
+    defer std.sync.Channel.release(halts)
+
+    let status = 0i32
+    scope {
+        let worker = fork {
+            work(root, at, jobs, inbox, halts, waker)
+        }
+        status = tui.run(
+            mut rt, mut app, config, wake, inbox,
+            { mut a, mut v => {
+                a.now_ns = v.now()
+                draw(a.s, mut a.look, mut v)
+            } },
+            { mut a, move msg => {
+                let next = match msg { .Allow => a.s.decide(true), .Refuse => a.s.decide(false), .FromWorker { event } => a.s.take(event) }
+                hand_over(mut a, next, jobs)
+                .Redraw
+            } },
+            { mut a, ev, rx => {
+                let was = a.s.phase is .Thinking
+                let (action, next) = on_key(mut a, ev, rx)
+                if was && a.s.phase is .Stopping { .. } { let _ = halts.try_send(true) }
+                hand_over(mut a, next, jobs)
+                action
+            } },
+        )
+        std.sync.Channel.close(jobs)
+        std.sync.Channel.close(halts)
+        std.sync.Channel.close(inbox)
+        worker.cancel()
+    }
+    if app.s.changes.len() > 0 {
+        std.sys.Stdio.eprintln("Changed in this session:")
+        for c in app.s.changes { std.sys.Stdio.eprintln("  ${summary(c)}") }
+    }
+    if status == 0 { 0 } else { 1 }
+}
+
+fn hand_over(mut a: App, next: Option<Job>, jobs: std.sync.Channel<Job>) {
+    match next {
+        .Some(job) => { a.look.since_ns = a.now_ns; a.look.down = 0; let _ = jobs.try_send(job.clone()) }
+        .None => if a.s.phase is .Idle || a.s.phase is .Asking { .. } { a.look.since_ns = 0; a.look.down = 0 }
+    }
+}
+
+pub fn main() -> u8 {
+    let config = http.ClientFetchConfig { allow_http: true, allow_private_ips: true }
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, http.ClientFetch(config), std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys } {
+        let args = std.os.args()
+        let verb = if args.len() > 0 { args[0].clone() } else { "" }
+        let rest: Vec<str> = if args.len() > 1 { args.slice(1, args.len()) } else { [] }
+        try {
+            match verb {
+                "help" | "--help" | "-h" => { std.sys.Stdio.write_out(USAGE)?; 0 }
+                "version" | "--version" => { std.sys.Stdio.write_out("emerald-agent $VERSION\n")?; 0 }
+                "ask" => cmd_ask(rest)?
+                "lint" => cmd_lint(rest)?
+                "rules" => cmd_rules()?
+                "review" => cmd_review(rest)?
+                _ => cmd_chat(args)?
+            }
+        } catch {
+            Fault.Usage { message } => { std.sys.Stdio.eprintln("emerald-agent: $message\n\nTry `emerald-agent help`."); 2 }
+            Fault.Failed { message } => { std.sys.Stdio.eprintln("emerald-agent: $message"); 1 }
+            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("emerald-agent: $path: $kind"); 1 }
+        }
+    }
+}

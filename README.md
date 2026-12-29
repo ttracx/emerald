@@ -15,7 +15,7 @@
 [![Tested on Linux x86-64](https://img.shields.io/badge/tested%20on-Linux%20x86--64-3F3F46)](docs/emerald/VALIDATION.md)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-B45309)](#project-status)
 
-[Quick start](#quick-start) · [Components](#txf-emerald-components) · [User guide](docs/USER_GUIDE.md) · [Coding agents](#coding-agents) · [Documentation](#documentation) · [Roadmap](docs/EMERALD_ROADMAP.md)
+[Quick start](#quick-start) · [Components](#txf-emerald-components) · [Agent](#emerald-agent) · [User guide](docs/USER_GUIDE.md) · [Coding agents](#coding-agents) · [Documentation](#documentation) · [Roadmap](docs/EMERALD_ROADMAP.md)
 
 </div>
 
@@ -68,6 +68,7 @@ Any other agent can read [`plugins/emerald-engineering/skills/emerald/SKILL.md`]
 | `emerald new PATH --template cli\|api\|web\|txf\|lib` | Creates a project with passing tests and a starter handoff |
 | `emerald convert SRC --out DIR` | Inventories an app, maps its dependencies and writes a port plan. It does not translate code |
 | `emerald handoff [DIR]` | Exits 0 when `.agents/HANDOFF.md` is ready for the next agent |
+| `emerald agent [FOLDER]` | Opens [Emerald Agent](#emerald-agent), once it is built |
 | `emerald doctor` | Checks the engine, Clang, Git and `wasm-ld` |
 | `emerald check`, `test`, `run`, `build`, `pkg`, `guide`... | Runs the same verb in the `blood` compiler |
 
@@ -88,6 +89,21 @@ blood run gallery.main                # see them all, from this repository
 
 The [component guide](thox/txf/README.md) lists each one and how it differs from TXF 5.1. For colours, type and marks, read the [brand mapping](docs/brand/TXF.md) and [product experience standard](docs/PRODUCT_EXPERIENCE.md).
 
+## Emerald Agent
+
+A coding agent for the terminal, written in Emerald. It works with a model you run, asks before it changes or runs anything, and checks each change against THOX's code, TXF and Quiet Precision standards before you approve it.
+
+<img src="docs/previews/agent-approve.png" alt="The agent asking to change a stylesheet, with two standards problems listed above the change and Don't allow selected" width="100%">
+
+*The approval screen. The model's replies here are scripted.*
+
+```sh
+blood build agent.main -o "$HOME/.blood/bin/emerald-agent"
+emerald agent my-project --model NAME     # any local model that can call tools
+```
+
+After each request it states what really changed, from its own count, because models sometimes claim work they didn't do. [Read the guide](thox/agent/README.md) for its limits, including that an approved command has your full access.
+
 ## How it fits together
 
 ```mermaid
@@ -97,6 +113,7 @@ flowchart LR
   E -->|new| N[App with tests and a handoff]
   E -->|convert| C[Inventory and port plan]
   E -->|check, test, build| B[blood engine]
+  E -->|agent| A[Emerald Agent] --> N
   T[TXF Emerald components] --> N
   N --> B --> O[Native program or WebAssembly]
 ```
@@ -122,7 +139,7 @@ flowchart LR
 
 ## Project status
 
-The `emerald` command, its five templates, TXF Emerald and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64, Windows, Safari, Firefox and screen readers are untested, and no complete app has been converted yet. The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
+The `emerald` command, its five templates, TXF Emerald, Emerald Agent and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64, Windows, Safari, Firefox and screen readers are untested, and no complete app has been converted yet. The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
 
 The Blood language's ownership checker has known gaps. Read [its security notes](.github/SECURITY.md) before relying on it.
 
@@ -131,8 +148,8 @@ The Blood language's ownership checker has known gaps. Read [its security notes]
 | Path | Contents |
 |---|---|
 | [`apps/emerald/`](apps/emerald/) | The `emerald` command |
-| [`thox/`](thox/README.md) | TXF Emerald components and their gallery |
-| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Four skills and two agents for coding agents |
+| [`thox/`](thox/README.md) | TXF Emerald components, their gallery and Emerald Agent |
+| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Six skills and three agents for coding agents |
 | [`docs/`](docs/README.md) | Emerald's documentation, then Blood's |
 | `compiler/`, `std/`, `pkg/` | Blood's compiler, standard library and packages |
 | [`skills/blood/`](skills/blood/SKILL.md) | Blood's language guidance for agents |
@@ -144,6 +161,7 @@ The Blood language's ownership checker has known gaps. Read [its security notes]
 | [Quick start](docs/QUICKSTART.md) | Installing and making a first app |
 | [User guide](docs/USER_GUIDE.md) | Every command, template and setting |
 | [Component guide](thox/txf/README.md) | Building screens |
+| [Agent guide](thox/agent/README.md) | Using and changing Emerald Agent |
 | [Development](docs/DEVELOPMENT.md) | Architecture, tests and syncing with Blood |
 | [Decisions](docs/emerald/DECISIONS.md), [validation](docs/emerald/VALIDATION.md), [queue](docs/emerald/QUEUE.md), [ecosystem map](docs/emerald/ecosystem_map.md) | Why it is this way, what was tested, what's next and what it connects to |
 | [Quiet Precision reviews](docs/reviews/quiet-precision/) | Design critique and a proposed first-run study |

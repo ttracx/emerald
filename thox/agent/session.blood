@@ -1,0 +1,332 @@
+/// A conversation as a state machine. It never waits: each step gives back at most one [[Job]] for
+/// someone else to do, and takes its [[Event]] when it is done. The terminal screen, the one-shot
+/// command and the tests all drive this same code.
+namespace agent
+
+/// Work that takes time, done away from the screen.
+@derive(Eq)
+pub enum Job {
+    /// Send this JSON to the model.
+    Think { body: str }
+    /// Run an approved command.
+    Run { command: str }
+}
+
+/// What came of a job.
+@derive(Eq)
+pub enum Event {
+    Answered { reply: Reply }
+    Failed { reason: str }
+    /// The model was told to stop and has.
+    Halted
+    Ran { output: str }
+}
+
+/// Something only the person can decide.
+@derive(Eq)
+pub enum Ask {
+    /// Let this conversation go to a place that isn't this machine.
+    Leave { to: txf.Locality, message: str }
+    Edit { change: Change, findings: Vec<Finding> }
+    Command { command: str }
+}
+
+/// What the session is doing. `Stopping` lasts until the work has really ended.
+@derive(Eq)
+pub enum Phase {
+    Idle
+    Thinking
+    Running { command: str }
+    Asking { ask: Ask }
+    Stopping { what: str }
+}
+
+/// Who a line in the transcript is from.
+@derive(Eq, Copy)
+pub enum Voice { You, Agent, Looked, Changed, Ran, Note, Problem }
+
+/// One entry of the transcript.
+@derive(Eq)
+pub struct Entry { pub voice: Voice, pub text: str }
+
+/// The most turns the model takes on one request before it has to stop and report.
+pub const TURN_LIMIT: u64 = 30
+/// How much conversation is sent before old results are shortened.
+priv const HISTORY_LIMIT: u64 = 90000
+
+/// What one request really did, counted by this program and not by the model.
+@derive(Eq, Copy)
+priv struct Tally { priv looks: u64 = 0, priv edits: u64 = 0, priv edits_lost: u64 = 0, priv commands: u64 = 0 }
+
+pub struct Session {
+    pub root: str,
+    pub endpoint: Endpoint,
+    pub phase: Phase,
+    pub log: Vec<Entry>,
+    /// Files changed in this session, oldest first. `/undo` takes from the end.
+    pub changes: Vec<Change>,
+    /// Problems the checker found in what was written, by path.
+    pub findings: Vec<(str, Finding)>,
+    /// Whether nothing can be approved, as in a one-shot question.
+    pub read_only: bool,
+    priv messages: Vec<ChatMessage>,
+    priv waiting: Vec<ToolCall>,
+    priv agreed: bool,
+    priv turns: u64,
+    priv tally: Tally,
+}
+
+pub fn Session.new(root: str, endpoint: Endpoint, read_only: bool) -> Session needs { std.sys.Fs } {
+    let (text, used) = instructions(root)
+    let s = Session {
+        root: root.clone(), endpoint: endpoint.clone(), phase: .Idle, log: [], changes: [], findings: [], read_only
+        messages: [says("system", text)], waiting: [], agreed: false, turns: 0, tally: Tally {},
+    }
+    if used.len() > 0 { s.note(.Note, "Read ${std.text.join(used, " and ")} from this project.") }
+    s
+}
+
+pub fn Session.note(mut s: Session, voice: Voice, text: str) { s.log.push(Entry { voice, text: text.clone() }) }
+
+/// Whether a request is still being worked on.
+pub fn Session.busy(s: Session) -> bool { !(s.phase is .Idle) }
+
+/// Takes a message from the person. When it would leave this machine for the first time, asks
+/// before anything is sent.
+pub fn Session.submit(mut s: Session, text: str) -> Option<Job> {
+    let said = text.trim().clone()
+    if said == "" || s.busy() { return .None }
+    s.note(.You, said)
+    if s.endpoint.place.leaves_device() && !s.agreed {
+        s.phase = .Asking { ask: .Leave { to: s.endpoint.place.clone(), message: said } }
+        return .None
+    }
+    s.messages.push(says("user", said))
+    s.turns = 0
+    s.tally = Tally {}
+    .Some(s.think())
+}
+
+priv fn Session.think(mut s: Session) -> Job {
+    s.turns += 1
+    s.shorten()
+    s.phase = .Thinking
+    .Think { body: request_body(s.endpoint.model, s.messages, TOOLS_JSON) }
+}
+
+/// Shortens the oldest tool results when the conversation has grown long, and says so once.
+priv fn Session.shorten(mut s: Session) {
+    let total = 0u64
+    for m in s.messages { total += m.content.len() }
+    let cut = 0u64
+    let last = s.messages.len()
+    for i in 0..last {
+        if total <= HISTORY_LIMIT || i + 6 >= last { break }
+        if s.messages[i].role == "tool" && s.messages[i].content.len() > 200 {
+            total -= s.messages[i].content.len()
+            s.messages[i].content = "[left out to save room; look again if you need it]"
+            cut += 1
+        }
+    }
+    if cut > 0 { s.note(.Note, "Shortened $cut old results to make room. The agent can look again.") }
+}
+
+/// Takes the outcome of a job and gives the next one.
+pub fn Session.take(mut s: Session, event: Event) -> Option<Job> needs { std.sys.Fs } {
+    let halting = s.phase is .Stopping { .. }
+    match event {
+        .Halted => { s.halt(); .None }
+        .Failed { reason } => {
+            if halting { s.halt(); return .None }
+            s.waiting.clear()
+            s.phase = .Idle
+            s.note(.Problem, if s.read_only { reason } else { "$reason\nYour message is kept. Fix this, then type /retry." })
+            .None
+        }
+        .Answered { reply } => {
+            if halting { s.halt(); return .None }
+            s.messages.push(ChatMessage { role: "assistant", content: reply.text.clone(), tool_calls: reply.calls.clone(), tool_call_id: .None })
+            if reply.text != "" { s.note(.Agent, reply.text) }
+            if reply.cut { s.note(.Problem, "The model ran out of room before it finished this answer.") }
+            if reply.calls.len() == 0 {
+                if reply.text == "" { s.note(.Problem, "The model sent an empty answer. Type /retry to ask again.") }
+                s.settle()
+                s.phase = .Idle
+                return .None
+            }
+            s.waiting = reply.calls.clone()
+            s.advance()
+        }
+        .Ran { output } => {
+            let command = match s.phase { .Running { command } => command.clone(), .Stopping { what } => what.clone(), _ => "" }
+            s.tally.commands += 1
+            s.note(.Ran, "$command\n$output")
+            s.answer(output)
+            if halting { s.halt(); return .None }
+            s.advance()
+        }
+    }
+}
+
+/// Closes a request with what it really did. A model can say it changed a file when it didn't, so
+/// this comes from the count.
+priv fn Session.settle(mut s: Session) {
+    let t = s.tally
+    if t.edits == 0 && t.edits_lost > 0 {
+        s.note(.Problem, "No file was changed. ${counted(t.edits_lost, "edit")} the agent tried did not go through, whatever it says above.")
+    } else if t.edits > 0 {
+        let lost = if t.edits_lost > 0 { " ${counted(t.edits_lost, "other edit")} did not go through." } else { "" }
+        let ran = if t.commands == 0 { "No command was run to check it." } else { "${counted(t.commands, "command")} run." }
+        s.note(.Note, "${counted(t.edits, "edit")} made. $ran$lost")
+    } else if t.looks == 0 && t.commands == 0 {
+        s.note(.Note, "Answered without looking at the workspace.")
+    }
+}
+
+priv fn counted(n: u64, thing: str) -> str { if n == 1 { "1 $thing" } else { "$n ${thing}s" } }
+
+/// Gives the first waiting call its result.
+priv fn Session.answer(mut s: Session, content: str) {
+    if s.waiting.len() == 0 { return }
+    s.messages.push(result_for(s.waiting[0].id, content))
+    s.waiting = s.waiting.slice(1, s.waiting.len())
+}
+
+/// Ends the request. Every call still waiting gets a result, because a model's server refuses a
+/// conversation with an unanswered call in it.
+priv fn Session.halt(mut s: Session) {
+    while s.waiting.len() > 0 { s.answer("The person stopped the work before this ran.") }
+    s.phase = .Idle
+    s.note(.Note, "Stopped. Changes already approved are still in place; /undo takes them back one at a time.")
+}
+
+/// Works through the waiting calls until one needs time or a decision.
+priv fn Session.advance(mut s: Session) -> Option<Job> needs { std.sys.Fs } {
+    while s.waiting.len() > 0 {
+        let call = s.waiting[0].function.clone()
+        match plan(s.root, call) {
+            .Found { text } => { s.tally.looks += 1; s.note(.Looked, "${call.name} ${subject(call)}"); s.answer(text) }
+            .Refused { reason } => { if call.name == "edit_file" || call.name == "write_file" { s.tally.edits_lost += 1 }; s.note(.Problem, "${call.name}: $reason"); s.answer("Refused: $reason") }
+            .Change { change } => {
+                if s.read_only { s.answer("Refused: this is a read-only question. Describe the change instead."); continue }
+                let findings = new_findings(change)
+                s.phase = .Asking { ask: .Edit { change, findings } }
+                return .None
+            }
+            .Command { command } => {
+                if s.read_only { s.answer("Refused: this is a read-only question. Name the command instead."); continue }
+                s.phase = .Asking { ask: .Command { command } }
+                return .None
+            }
+        }
+    }
+    if s.turns >= TURN_LIMIT {
+        s.phase = .Idle
+        s.note(.Problem, "The agent took $TURN_LIMIT turns without finishing, so it was stopped. Type what to do next.")
+        return .None
+    }
+    .Some(s.think())
+}
+
+/// The path or text a looking call is about, for the transcript.
+priv fn subject(call: FunctionCall) -> str {
+    let a = try { std.json.decode<Args>(call.arguments)? } catch { std.json.Bad { .. } => return "" }
+    if call.name == "search" { "\"${a.text ?? ""}\"" } else { a.path ?? "." }
+}
+
+/// What the checker finds in `change` that was not in the file before.
+pub fn new_findings(change: Change) -> Vec<Finding> {
+    let old = review_text(change.before ?? "")
+    let out: Vec<Finding> = []
+    for f in review_text(change.after) {
+        if !old.any({ o => o.rule == f.rule && o.says == f.says }) { out.push(f.clone()) }
+    }
+    out
+}
+
+/// The person's decision on what the session is asking.
+pub fn Session.decide(mut s: Session, yes: bool) -> Option<Job> needs { std.sys.Fs } {
+    let ask = match s.phase { .Asking { ask } => ask.clone(), _ => return .None }
+    match ask {
+        .Leave { to, message } => {
+            if !yes { s.phase = .Idle; s.note(.Note, "Nothing was sent to ${to.name()}."); return .None }
+            s.agreed = true
+            s.messages.push(says("user", message))
+            s.turns = 0
+            s.tally = Tally {}
+            .Some(s.think())
+        }
+        .Command { command } => {
+            if !yes { s.note(.Note, "You didn't allow: $command"); s.answer("The person did not allow this command."); return s.advance() }
+            s.phase = .Running { command: command.clone() }
+            .Some(.Run { command })
+        }
+        .Edit { change, findings } => {
+            if !yes { s.tally.edits_lost += 1; s.note(.Note, "You didn't allow the change to ${change.path}."); s.answer("The person did not allow this change."); return s.advance() }
+            try {
+                apply(change)?
+                s.tally.edits += 1
+                s.note(.Changed, summary(change))
+                s.answer(if findings.len() == 0 { "Written." } else { "Written. The standards checker found:\n${describe(change.path, findings)}Fix these next." })
+                for f in findings { s.findings.push((change.path.clone(), f.clone())) }
+                s.changes.push(change.clone())
+            } catch {
+                Fault.Failed { message } => { s.tally.edits_lost += 1; s.note(.Problem, message); s.answer("Not written: $message") }
+                Fault.Usage { message } => { s.note(.Problem, message); s.answer("Not written: $message") }
+            }
+            s.advance()
+        }
+    }
+}
+
+/// The change in one line: the path, and how many lines came and went.
+pub fn summary(change: Change) -> str {
+    let st = diff.stats(diff.diff_lines(std.bytes.of_str(change.before ?? ""), std.bytes.of_str(change.after)))
+    let kind = if change.before is .None { "Created" } else { "Changed" }
+    "$kind ${change.path}, ${st.added} added, ${st.deleted} removed"
+}
+
+/// Asks the work to stop. A question is answered no. Anything running keeps its `Stopping` state
+/// until its event arrives.
+pub fn Session.stop(mut s: Session) {
+    match s.phase {
+        .Thinking => { s.phase = .Stopping { what: "the model" } }
+        .Running { command } => { s.phase = .Stopping { what: command.clone() } }
+        .Asking { .. } => s.halt()
+        _ => {}
+    }
+}
+
+/// Sends the conversation again after a failure.
+pub fn Session.retry(mut s: Session) -> Option<Job> {
+    let last = s.messages[s.messages.len() - 1].role.clone()
+    if s.busy() || last == "system" { return .None }
+    if last == "assistant" && s.messages[s.messages.len() - 1].content != "" { s.note(.Note, "There is nothing to retry."); return .None }
+    if last == "assistant" { s.messages.truncate(s.messages.len() - 1) }
+    s.turns = 0
+    .Some(s.think())
+}
+
+/// Takes back the last change that is still in place.
+pub fn Session.undo(mut s: Session) needs { std.sys.Fs } {
+    if s.busy() { return }
+    if s.changes.len() == 0 { s.note(.Note, "There is nothing to undo."); return }
+    let change = s.changes[s.changes.len() - 1].clone()
+    try {
+        undo(change)?
+        s.changes.truncate(s.changes.len() - 1)
+        let kept: Vec<(str, Finding)> = []
+        for (path, f) in s.findings { if path != change.path { kept.push((path.clone(), f.clone())) } }
+        s.findings = kept
+        s.note(.Changed, "Put ${change.path} back as it was.")
+        s.messages.push(says("user", "I undid your last change to ${change.path}. The file is as it was before."))
+    } catch { Fault.Failed { message } => s.note(.Problem, message), Fault.Usage { message } => s.note(.Problem, message) }
+}
+
+/// Starts over with the same workspace and model. Files stay as they are.
+pub fn Session.clear(mut s: Session) {
+    if s.busy() { return }
+    s.messages = s.messages.slice(0, 1)
+    s.log.clear()
+    s.note(.Note, "Started over. Files were not touched.")
+}

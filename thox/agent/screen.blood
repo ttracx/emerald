@@ -1,0 +1,320 @@
+/// The terminal screen: TXF's colours and words, one main action at a time, and nothing shown that
+/// the session doesn't know. It draws from the state alone, so tests can look at every screen.
+namespace agent
+
+/// What reaches the screen from a button or from the worker.
+@derive(Eq)
+pub enum Msg { Allow, Refuse, FromWorker { event: Event } }
+
+/// How the person is looking at the session.
+pub struct Look {
+    pub theme: txf.Palette,
+    pub dark: bool,
+    pub input: tui.TextInputState,
+    /// Lines scrolled up from the newest.
+    pub back: u64,
+    /// Lines scrolled down inside a question that doesn't fit.
+    pub down: u64,
+    pub panel: bool,
+    /// When the current work began, by the terminal's clock; `0` when there is none.
+    pub since_ns: u64,
+}
+
+pub fn Look.new(dark: bool) -> Look {
+    Look { theme: if dark { txf.DARK } else { txf.LIGHT }, dark, input: tui.TextInputState.multiline(), back: 0, down: 0, panel: false, since_ns: 0 }
+}
+
+priv fn paint(rgb: u32) -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(rgb) }
+
+priv fn pen(rgb: u32, attributes: u16 = 0) -> tui.InkPen { tui.InkPen { foreground: paint(rgb), attributes } }
+
+/// The palette as a terminal theme. Terminals without full colour keep the toolkit's own mapping,
+/// which already uses THOX green, because rounding these colours would lose their contrast.
+pub fn theme_of(look: Look, depth: std.sys.ColorDepth) -> tui.Theme {
+    let base = if look.dark { tui.Theme.dark(depth) } else { tui.Theme.light(depth) }
+    if !(depth is .Truecolor) { return base }
+    let p = look.theme
+    tui.Theme {
+        sunken: paint(p.surface), base: paint(p.canvas), raised: paint(p.surface), overlay: paint(p.surface), selected: paint(p.elev)
+        text: pen(p.fg), title: pen(p.fg, ui.tokens.ATTR_BOLD), quiet: pen(p.fg2), faint: pen(p.fg2)
+        accent: pen(p.accent, ui.tokens.ATTR_BOLD), link: pen(p.mesh), ok: pen(p.accent), warn: pen(p.hosted_text), danger: pen(p.danger)
+        border: paint(p.boundary), border_focus: paint(p.focus), depth, mode: base.mode
+    }
+}
+
+/// A line of the transcript, wrapped and ready to draw.
+pub struct Line { pub text: str, pub voice: Voice, pub first: bool, pub sign: u8 }
+
+/// `text` as it is, unless it holds something that would drive the terminal; then with that spelled
+/// out. Spelling out doubles backslashes, so a harmless command is shown exactly as it will run.
+priv fn plain_text(text: str) -> str { if terminal.has_term_hazard(text) { terminal.sanitize_visible(text) } else { text.clone() } }
+
+/// `a - b`, or 0 on a window too small for it.
+priv fn less(a: u64, b: u64) -> u64 { if a > b { a - b } else { 0 } }
+
+/// `text` cut into pieces no wider than `width` cells.
+priv fn wrap(text: str, width: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for raw in text.split("\n") {
+        let line = plain_text(raw.replace("\t", "  "))
+        if line.len() == 0 { out.push(""); continue }
+        let at = 0u64
+        while at < line.len() {
+            let b = ui.tokens.wrap_break(line, at, line.len(), std.num.max<u64>(width, 1))
+            out.push(line[at..b.end].clone())
+            if b.next <= at { break }
+            at = b.next
+        }
+    }
+    out
+}
+
+/// The most lines of one command's output the transcript shows; the model still gets the rest.
+priv const OUTPUT_LINES: u64 = 14
+
+/// The whole transcript as lines `width` cells wide.
+pub fn transcript(log: Vec<Entry>, width: u64) -> Vec<Line> {
+    let out: Vec<Line> = []
+    for i in 0..log.len() {
+        let e = log[i]
+        let near = e.voice == .Looked && i > 0 && log[i - 1].voice == .Looked
+        if i > 0 && !near { out.push(Line { text: "", voice: .Note, first: false, sign: ' ' }) }
+        let pieces = wrap(e.text, std.num.max<u64>(width, 12) - 2)
+        let shown = pieces.len()
+        if e.voice == .Ran && shown > OUTPUT_LINES { shown = OUTPUT_LINES }
+        for k in 0..shown { out.push(Line { text: pieces[k].clone(), voice: e.voice, first: k == 0, sign: ' ' }) }
+        if shown < pieces.len() { out.push(Line { text: "${pieces.len() - shown} more lines went to the agent", voice: .Note, first: false, sign: ' ' }) }
+    }
+    out
+}
+
+/// The mark beside an entry. Each voice has its own, so colour is never the only difference.
+priv fn mark(v: Voice) -> str {
+    match v { .You => ">", .Agent => "\u{25c6}", .Looked => "\u{b7}", .Changed => "+", .Ran => "$$", .Note => "-", .Problem => "!" }
+}
+
+/// What the status line says. It names the state, and who or what is being waited for.
+pub fn status(s: Session, elapsed_s: u64) -> str {
+    let time = if elapsed_s >= 2 { ", ${elapsed_s}s" } else { "" }
+    match s.phase {
+        .Idle => "Ready"
+        .Thinking => "Waiting for ${s.endpoint.model}$time"
+        .Running { command } => "Running $command$time"
+        .Asking { ask } => match ask { .Leave { .. } => "Waiting for you to review", .Edit { .. } => "Waiting for you to approve a change", .Command { .. } => "Waiting for you to approve a command" }
+        .Stopping { what } => "Stopping. Waiting for $what to end$time"
+    }
+}
+
+/// The heading, the lines and the two answers of a question.
+pub struct Question { pub title: str, pub lines: Vec<Line>, pub yes: str, pub no: str }
+
+/// The changed lines of a file with a little around them, each marked `+`, `-` or blank.
+priv fn change_lines(change: Change, width: u64) -> Vec<Line> {
+    let a = change.before ?? ""
+    let out: Vec<Line> = []
+    let old = a.split("\n")
+    let new = change.after.split("\n")
+    let i = 0u64
+    let j = 0u64
+    // The shared start and end are left out, except for two lines of each.
+    while i < old.len() && j < new.len() && old[i] == new[j] { i += 1; j += 1 }
+    let oe = old.len()
+    let ne = new.len()
+    while oe > i && ne > j && old[oe - 1] == new[ne - 1] { oe -= 1; ne -= 1 }
+    let from = less(i, 2)
+    for k in from..i { for t in wrap(old[k], width) { out.push(Line { text: t.clone(), voice: .Note, first: false, sign: ' ' }) } }
+    if change.before is .Some(_) { for k in i..oe { for t in wrap(old[k], width) { out.push(Line { text: t.clone(), voice: .Problem, first: false, sign: '-' }) } } }
+    for k in j..ne { for t in wrap(new[k], width) { out.push(Line { text: t.clone(), voice: .Changed, first: false, sign: '+' }) } }
+    for k in oe..std.num.min<u64>(oe + 2, old.len()) { for t in wrap(old[k], width) { out.push(Line { text: t.clone(), voice: .Note, first: false, sign: ' ' }) } }
+    out
+}
+
+priv fn plain(t: str, v: Voice) -> Line { Line { text: t.clone(), voice: v, first: false, sign: ' ' } }
+
+pub fn question(ask: Ask, root: str, width: u64) -> Question {
+    match ask {
+        .Leave { to, message } => {
+            let lines: Vec<Line> = []
+            for (name, text) in [("What is sent", "\"$message\", the instructions, this project's notes, and any file or output the agent reads"), ("Why", "So the model there can answer"), ("How long", "Until you quit"), ("Workspace", root.clone())] {
+                for t in wrap("$name: $text", width) { lines.push(plain(t, .Note)) }
+            }
+            Question { title: "Send to ${to.name()}? (${to.label()})", lines, yes: "Send to ${to.name()}", no: "Cancel" }
+        }
+        .Edit { change, findings } => {
+            let lines: Vec<Line> = []
+            for f in findings { for t in wrap("Standards ${f.rule}, line ${f.line}: ${f.says}", width) { lines.push(plain(t, .Problem)) } }
+            for l in change_lines(change, less(width, 2)) { lines.push(Line { text: l.text.clone(), voice: l.voice, first: false, sign: l.sign }) }
+            Question { title: if change.before is .None { "Create ${change.path}?" } else { "Change ${change.path}?" }, lines, yes: "Allow this change", no: "Don't allow" }
+        }
+        .Command { command } => {
+            let lines: Vec<Line> = []
+            for t in wrap("$$ $command", width) { lines.push(plain(t, .Agent)) }
+            for t in wrap("It runs in $root with your access, for up to $COMMAND_SECONDS seconds.", width) { lines.push(plain(t, .Note)) }
+            Question { title: "Run this command?", lines, yes: "Allow once", no: "Don't allow" }
+        }
+    }
+}
+
+priv fn ink(t: tui.Theme, v: Voice) -> tui.InkPen {
+    match v { .You => t.title, .Agent => t.text, .Looked => t.quiet, .Changed => t.ok, .Ran => t.quiet, .Note => t.quiet, .Problem => t.danger }
+}
+
+priv fn put(mut v: tui.View<Msg>, text: str, p: tui.InkPen, width: tui.Sizing = .Hug) {
+    v.text(text, tui.TextOptions { foreground: p.foreground, attributes: p.attributes, width })
+}
+
+priv fn draw_line(mut v: tui.View<Msg>, t: tui.Theme, l: Line) {
+    let p = ink(t, l.voice)
+    v.row(tui.Box { width: .Fill, height: .Fixed(1) }) { mut v =>
+        let sign = if l.sign != ' ' { if l.sign == '+' { "+ " } else { "- " } } else if l.first { "${mark(l.voice)} " } else { "  " }
+        put(mut v, sign, if l.voice == .Agent && l.first { t.accent } else { p })
+        put(mut v, l.text, p, .Fill)
+    }
+}
+
+/// How wide the screen has to be to keep the side panel open beside the conversation.
+priv const WIDE: u16 = 110
+priv const PANEL: u16 = 38
+
+/// Draws everything. `now_ns` is the terminal's clock.
+pub fn draw(s: Session, mut look: Look, mut v: tui.View<Msg>) {
+    let t = theme_of(look, v.color_depth())
+    let cols = v.width()
+    let rows = v.height()
+    let elapsed = if look.since_ns == 0 || v.now() < look.since_ns { 0 } else { (v.now() - look.since_ns) / 1_000_000_000 }
+    let old = v.swap_theme(t.clone())
+    let beside = cols >= WIDE
+    v.col(tui.Box { width: .Fill, height: .Fill, background: t.base }) { mut v =>
+        header(mut v, s, t, cols)
+        v.row(tui.Box { width: .Fill, height: .Fill }) { mut v =>
+            v.col(tui.Box { width: .Fill, height: .Fill }) { mut v =>
+                let wide = less((if beside { cols - PANEL } else { cols }).to_u64(), 2)
+                let asking: Option<Question> = match s.phase { .Asking { ask } => .Some(question(ask, s.root, less(wide, 4))), _ => .None }
+                // The question may take most of the screen, but the last lines above it stay visible.
+                let room = less(rows.to_u64(), 2)
+                let foot = match asking {
+                    .Some(q) => std.num.min<u64>(q.lines.len() + 5, if room > 8 { room - 4 } else { room })
+                    .None => std.num.min<u64>(look.input.line_count(), 6) + 2
+                }
+                let above = less(room, foot)
+                conversation(mut v, s, mut look, t, wide, above)
+                match asking {
+                    .Some(q) => ask_box(mut v, mut look, t, q, foot)
+                    // The frame is a plain box, because an input's own frame takes the starting
+                    // theme's focus colour and /theme can't change that.
+                    .None => v.col(tui.Box { width: .Fill, height: .Fixed(foot.to_u16()), border: .Rounded, border_color: t.border_focus, background: t.raised, padding: tui.Insets { left: 1, right: 1 } }) { mut v =>
+                        tui.text_input_themed<Msg>(mut v, "say", mut look.input, if s.busy() { "Esc stops the work" } else { "Ask for a change, or type /help" }, tui.TextInputOptions { height: .Fill, background: t.raised })
+                    }
+                }
+            }
+            if beside { panel(mut v, s, t, less(rows.to_u64(), 2)) }
+        }
+        footer(mut v, s, t, elapsed)
+    }
+    if look.panel { standards(mut v, t, cols, rows) }
+    let _ = v.swap_theme(move old)
+}
+
+priv fn header(mut v: tui.View<Msg>, s: Session, t: tui.Theme, cols: u16) {
+    v.row(tui.Box { width: .Fill, height: .Fixed(1), gap: 1, background: t.raised, padding: tui.Insets { left: 1, right: 1 } }) { mut v =>
+        put(mut v, "\u{25c6} Emerald Agent", t.accent)
+        put(mut v, plain_text(if cols >= 80 { s.root } else { "" }), t.quiet, .Fill)
+        let place = s.endpoint.place
+        let p = match place { .Local => t.text, .Mesh { .. } => t.link, .Space { .. } => t.link, .Hosted { .. } => t.warn }
+        put(mut v, if place is .Local { "Local" } else { "${place.label()}: ${place.name()}" }, tui.InkPen { foreground: p.foreground, attributes: ui.tokens.ATTR_BOLD })
+        put(mut v, plain_text(s.endpoint.model), t.quiet)
+    }
+}
+
+priv fn conversation(mut v: tui.View<Msg>, s: Session, mut look: Look, t: tui.Theme, wide: u64, height: u64) {
+    let lines = transcript(s.log, wide)
+    let most = less(lines.len(), height)
+    if look.back > most { look.back = most }
+    let end = lines.len() - look.back
+    let start = less(end, height)
+    v.col(tui.Box { width: .Fill, height: .Fixed(height.to_u16()), clip: true, padding: tui.Insets { left: 1, right: 1 } }) { mut v =>
+        if s.log.len() == 0 { welcome(mut v, t) }
+        for i in start..end { draw_line(mut v, t, lines[i]) }
+    }
+}
+
+priv fn welcome(mut v: tui.View<Msg>, t: tui.Theme) {
+    put(mut v, "What should we work on?", t.title)
+    put(mut v, "The agent can read this folder. It asks before it changes a file or runs a command.", t.quiet)
+}
+
+priv fn ask_box(mut v: tui.View<Msg>, mut look: Look, t: tui.Theme, q: Question, height: u64) {
+    let room = less(height, 5)
+    v.col(tui.Box { width: .Fill, height: .Fixed(height.to_u16()), border: .Rounded, border_color: t.border_focus, background: t.raised, padding: tui.Insets { left: 1, right: 1 } }) { mut v =>
+        put(mut v, plain_text(q.title), t.title)
+        v.col(tui.Box { width: .Fill, height: .Fill, clip: true }) { mut v =>
+            // One row is kept for the count when the question is longer than its box.
+            let fits = q.lines.len() <= room
+            let shown = if fits { q.lines.len() } else { less(room, 1) }
+            look.down = std.num.min<u64>(look.down, q.lines.len() - shown)
+            for i in look.down..(look.down + shown) { draw_line(mut v, t, q.lines[i]) }
+            let below = q.lines.len() - look.down - shown
+            if !fits { put(mut v, if below > 0 { "$below more lines. PgDn shows them." } else { "That is all of it. PgUp goes back." }, t.warn) }
+        }
+        v.row(tui.Box { gap: 2, height: .Fixed(1), width: .Fill }) { mut v =>
+            choice(mut v, t, "no", q.no, .Refuse)
+            choice(mut v, t, "yes", q.yes, .Allow)
+        }
+    }
+}
+
+/// One answer. The one that Enter would give is filled and has a pointer; the other is plain, so
+/// the bright button is always the one about to be pressed.
+priv fn choice(mut v: tui.View<Msg>, t: tui.Theme, key: str, label: str, msg: Msg) {
+    let on = v.is_focused(v.child_id(key))
+    v.button(key, if on { "> $label" } else { "  $label" }, msg.clone(), if on {
+        tui.ButtonOptions { foreground: t.base, background: t.accent.foreground, bold: true }
+    } else { tui.ButtonOptions { foreground: t.text.foreground, background: t.selected } })
+}
+
+/// The side panel: what changed, what the checker found, and the standards.
+priv fn panel(mut v: tui.View<Msg>, s: Session, t: tui.Theme, height: u64) {
+    v.col(tui.Box { width: .Fixed(PANEL), height: .Fixed(height.to_u16()), clip: true, padding: tui.Insets { left: 1, right: 1 }, background: t.raised }) { mut v =>
+        let width = PANEL.to_u64() - 4
+        put(mut v, "Changes", t.title)
+        if s.changes.len() == 0 { put(mut v, "None in this session", t.quiet) }
+        for c in s.changes { for piece in wrap(summary(c), width) { put(mut v, piece, t.text) } }
+        put(mut v, "", t.text)
+        put(mut v, "To fix", t.title)
+        if s.findings.len() == 0 { put(mut v, if s.changes.len() == 0 { "Nothing checked yet" } else { "The checker found nothing" }, t.quiet) }
+        for (path, f) in s.findings { for piece in wrap("! $path:${f.line} ${f.rule} ${f.says}", width) { put(mut v, piece, t.danger) } }
+        put(mut v, "", t.text)
+        put(mut v, "Standards", t.title)
+        for piece in wrap("${rules().len()} rules for code, screens and Quiet Precision. Type /rules to read them.", width) { put(mut v, piece, t.quiet) }
+    }
+}
+
+/// The rules, over the conversation. In a window too short for all of them it says where they are.
+priv fn standards(mut v: tui.View<Msg>, t: tui.Theme, cols: u16, rows: u16) {
+    let wide = std.num.min<u16>(cols, 100)
+    let lines: Vec<(str, bool)> = []
+    for source in [Source.Code, Source.Screen, Source.Precision] {
+        if lines.len() > 0 { lines.push(("", false)) }
+        lines.push((source.title(), true))
+        for r in rules() { if r.source == source { for piece in wrap("${r.id}  ${r.says}", std.num.max<u64>(less(wide.to_u64(), 4), 1)) { lines.push((piece.clone(), false)) } } }
+    }
+    let room = less(rows.to_u64(), 4)
+    let shown = if lines.len() <= room { lines.len() } else { less(room, 1) }
+    v.overlay("standards", tui.Overlay { width: .Fixed(wide), height: .Fixed((shown + 3).to_u16()), background: t.overlay, border: .Rounded, border_color: t.border_focus, padding: tui.Insets { left: 1, right: 1 } }) { mut v =>
+        for i in 0..shown { let (text, head) = lines[i]; put(mut v, text, if head { t.title } else { t.text }) }
+        put(mut v, if shown < lines.len() { "More in a taller window, or with `emerald-agent rules`. Esc closes this." } else { "Esc closes this." }, t.quiet)
+    }
+}
+
+priv fn footer(mut v: tui.View<Msg>, s: Session, t: tui.Theme, elapsed: u64) {
+    v.row(tui.Box { width: .Fill, height: .Fixed(1), gap: 2, background: t.raised, padding: tui.Insets { left: 1, right: 1 } }) { mut v =>
+        let state = match s.phase { .Idle => t.text, .Asking { .. } => t.warn, _ => t.accent }
+        put(mut v, plain_text(status(s, elapsed).replace("\n", " ")), state, .Fill)
+        let keys = match s.phase {
+            .Idle => "Enter send   PgUp scroll   /help"
+            .Asking { .. } => "Tab choose   Enter confirm   Esc no"
+            _ => "Esc stop"
+        }
+        put(mut v, keys, t.quiet)
+    }
+}

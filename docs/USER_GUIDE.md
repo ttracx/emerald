@@ -4,7 +4,7 @@ Emerald is for people and coding agents who want small native programs, JSON API
 
 ## Two commands
 
-`emerald` handles `new`, `convert`, `handoff`, `doctor`, `version` and `help`. It passes anything else to `blood`, the engine, which does the compiling and testing. `emerald test` and `blood test` are the same run with the same exit code.
+`emerald` handles `new`, `convert`, `handoff`, `agent`, `doctor`, `version` and `help`. It passes anything else to `blood`, the engine, which does the compiling and testing. `emerald test` and `blood test` are the same run with the same exit code.
 
 The engine has its own `new`. Reach it with `emerald engine new`.
 
@@ -63,6 +63,10 @@ emerald handoff [DIR] --write   # start one
 ```
 
 The check looks for the required sections, a verification date, five filled columns per assignment, key files that exist and no leftover `FILL` markers. It exits 0 when ready and 1 when not. It cannot tell whether what the file says is true.
+
+## Work with an agent
+
+`emerald agent FOLDER --model NAME` opens [Emerald Agent](../thox/agent/README.md), a coding agent for the terminal. It is a separate program; the command tells you how to build it if it is missing.
 
 ## Settings
 

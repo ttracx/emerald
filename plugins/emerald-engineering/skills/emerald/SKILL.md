@@ -20,6 +20,8 @@ The language is early pre-alpha. Its TLS and cryptography are unaudited. Say so 
 |---|---|
 | **Create** a new app | `emerald-create-app` |
 | **Convert** or modernise an existing app | `emerald-convert-app` |
+| To **review** or compare a design | `emerald-design-review` |
+| A private **coding agent**, or files checked against the standards | `emerald-agent` |
 | **Resume**, split or pass on work | `emerald-team-handoff` |
 | To change the compiler, `std` or `pkg` | In the Emerald repository: `AGENTS.md`, `skills/blood/SKILL.md`, `docs/style.md`, `docs/invariants.md` |
 | To change branding | In the Emerald repository: `docs/brand/TXF.md` |
@@ -55,6 +57,8 @@ Three rules cover most early refusals:
 emerald check && emerald lint && emerald test
 emerald build -o dist/APP     # programs only
 ```
+
+If `emerald-agent` is installed, run `emerald-agent lint` on the files you changed too.
 
 `ok ... passed=N failed=0 ... refused=0` is a pass. `refused` counts tests that did not compile, so `failed=0 refused=1` is a failure.
 

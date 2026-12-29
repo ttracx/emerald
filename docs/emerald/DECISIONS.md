@@ -18,6 +18,11 @@
 | 2026-12-28 | Anything typed is reviewed on a page the server sends back | A dialog drawn earlier can't show text typed later | Never |
 | 2026-12-28 | THOX packages live in `thox/`, not `pkg/` | Blood's tools list and publish what is in `pkg/` | THOX.ai hosts its own package catalogue |
 | 2026-12-28 | `txf` projects pin one commit of this repository for three packages | The engine refuses `html` from two sources | A release tag exists to pin instead |
+| 2026-12-28 | Emerald Agent is its own program, started by `emerald agent` | `emerald` builds from `std` alone in one step. The agent needs the network, a terminal and C calls | Never |
+| 2026-12-28 | The agent has no `https` | Keys would travel through TLS nobody has audited. A gateway on the same machine does it safely | Blood's TLS is audited |
+| 2026-12-28 | The program, not the model, says what a request changed | In a live test a model said it had changed a file and tests passed, after both its edits were refused | Never |
+| 2026-12-28 | Enter alone means no, and the bright button is the one Enter presses | With "Allow" always green, the screen pointed at the wrong button | A study with people shows otherwise |
+| 2026-12-28 | Quiet Precision's review method is rebuilt here, without THOX's internal review files | This repository is public and those files are not cleared for release | The owner clears a file |
 
 ## Assumptions
 

@@ -1,0 +1,70 @@
+/// The chat messages sent to and read from a model, in the OpenAI-compatible shape.
+namespace agent
+
+@derive(std.Json, Eq)
+pub struct FunctionCall { pub name: str, pub arguments: str }
+
+/// One tool the model asked for. `arguments` is JSON text.
+@derive(std.Json, Eq)
+pub struct ToolCall {
+    @std.Json(default: true) pub id: str,
+    @std.Json(default: true, rename: "type") pub kind: str,
+    pub function: FunctionCall,
+}
+
+@derive(std.Json, Eq)
+pub struct ChatMessage {
+    pub role: str,
+    pub content: str,
+    @std.Json(omit_empty: true) pub tool_calls: Vec<ToolCall>,
+    @std.Json(omit_empty: true) pub tool_call_id: Option<str>,
+}
+
+pub fn says(role: str, content: str) -> ChatMessage {
+    ChatMessage { role: role.clone(), content: content.clone(), tool_calls: [], tool_call_id: .None }
+}
+
+/// The result of the call `id`, for the model to read.
+pub fn result_for(id: str, content: str) -> ChatMessage {
+    ChatMessage { role: "tool", content: content.clone(), tool_calls: [], tool_call_id: .Some(id.clone()) }
+}
+
+@derive(std.Json)
+priv struct ReplyMessage {
+    @std.Json(default: true) priv content: Option<str>,
+    @std.Json(default: true) priv tool_calls: Option<Vec<ToolCall>>,
+}
+@derive(std.Json)
+priv struct ReplyChoice { priv message: ReplyMessage, @std.Json(default: true) priv finish_reason: Option<str> }
+@derive(std.Json)
+priv struct ReplyBody { priv choices: Vec<ReplyChoice> }
+
+/// What the model answered. `cut` is set when it ran out of room before it finished.
+@derive(Eq)
+pub struct Reply { pub text: str, pub calls: Vec<ToolCall>, pub cut: bool }
+
+/// The JSON for one request. `tools` is already JSON.
+pub fn request_body(model: str, messages: Vec<ChatMessage>, tools: str) -> str {
+    let out = "{\"model\":${std.json.encode(model)},\"stream\":false,\"temperature\":0.2,\"messages\":${std.json.encode(messages)}"
+    if tools != "" { out.push(",\"tools\":$tools") }
+    out.push("}")
+    out
+}
+
+/// `text` after the notes some models write to themselves and close with `</think>`.
+priv fn without_thinking(text: str) -> str {
+    let parts = text.split("</think>")
+    parts[parts.len() - 1].clone()
+}
+
+/// Reads a reply, giving every tool call an id so results can point back to it.
+pub fn read_reply(text: str) -> Reply fails { Fault } {
+    let body = try { std.json.decode<ReplyBody>(text)? } catch {
+        bad => fail Fault.Failed { message: "the model's server sent something that is not a chat answer (${bad.format()})" }
+    }
+    if body.choices.len() == 0 { fail Fault.Failed { message: "the model's server sent an answer with nothing in it" } }
+    let first = body.choices[0].clone()
+    let calls = first.message.tool_calls ?? []
+    for i in 0..calls.len() { if calls[i].id == "" { calls[i].id = "call_$i" }; calls[i].kind = "function" }
+    Reply { text: without_thinking(first.message.content ?? "").trim().clone(), calls, cut: (first.finish_reason ?? "") == "length" }
+}

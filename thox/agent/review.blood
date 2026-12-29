@@ -1,0 +1,273 @@
+/// Quiet Precision design reviews. A review compares two revisions of a design for one task and
+/// says what the evidence supports. It reads and writes the `quiet-precision/review-1` record.
+///
+/// A passing check means the record is consistent: files match their hashes and each finished
+/// claim has evidence of the right kind. It doesn't mean the design is good or released.
+namespace agent
+
+@derive(std.Json, Eq)
+@std.Json(deny_unknown_fields: true)
+pub struct FileRef { pub path: str, pub sha256: str }
+
+@derive(std.Json, Eq)
+@std.Json(deny_unknown_fields: true)
+pub struct Revision { pub path: str, pub sha256: str, pub revision: str }
+
+/// One claim. `kind` is where its evidence comes from: `digital`, `bench` (a real object) or
+/// `participant` (a person using it).
+@derive(std.Json, Eq)
+pub struct Claim {
+    pub id: str,
+    pub kind: str,
+    pub claim: str,
+    pub status: str,
+    @std.Json(omit_empty: true) pub next: Option<str>,
+    @std.Json(omit_empty: true) pub witness: Option<FileRef>,
+}
+
+@derive(std.Json, Eq)
+@std.Json(deny_unknown_fields: true)
+pub struct Review {
+    pub format: str,
+    pub scope: str,
+    pub title: str,
+    pub intent: str,
+    pub baseline: Revision,
+    pub candidate: Revision,
+    pub control: FileRef,
+    @std.Json(omit_empty: true) pub exception: Option<FileRef>,
+    pub checks: Vec<Claim>,
+    @std.Json(default: true) pub release: bool,
+    @std.Json(omit_empty: true) pub release_receipt: Option<FileRef>,
+}
+
+/// Which revision counts as current, and who says so.
+@derive(std.Json)
+priv struct Control { priv source: str, priv current_revision: str, priv current_sha256: str }
+
+@derive(std.Json)
+priv struct Exception { priv scope: str, priv baseline_revision: str, priv baseline_sha256: str, priv current_sha256: str, priv owner: str, priv reason: str }
+
+@derive(std.Json)
+priv struct Receipt { priv kind: str, priv decision: str, priv candidate_sha256: str, priv decider: str, priv scope: str, priv date: str, priv payload: FileRef }
+
+/// The evidence behind one finished claim.
+@derive(std.Json)
+priv struct Witness {
+    priv check_id: str,
+    priv kind: str,
+    @std.Json(rename: "class") priv evidence: str,
+    priv result: str,
+    priv candidate_sha256: str,
+    priv method: str,
+    priv observation: str,
+    priv payload: FileRef,
+    @std.Json(default: true) priv operator: Option<str>,
+    @std.Json(default: true) priv specimen: Option<str>,
+    @std.Json(default: true) priv date: Option<str>,
+}
+
+/// What a check of a review found.
+pub struct Outcome { pub errors: Vec<str>, pub passed: Vec<str>, pub failed: Vec<str>, pub pending: Vec<(str, str)>, pub released: bool }
+
+/// The SHA-256 of `bytes` in lowercase hex.
+pub fn digest(bytes: [u8]) -> str {
+    let out = ""
+    for b in std.crypto.sha256(bytes) {
+        for n in [b >> 4, b & 15] { out.push_byte(if n < 10 { ('0' + n) & 127 } else { ('a' + n - 10) & 127 }) }
+    }
+    out
+}
+
+/// The bytes of `path` under `dir`, once they match `sha256`. Links may not lead out of `dir`.
+priv fn pinned(dir: str, path: str, sha256: str) -> Vec<u8> needs { std.sys.Fs } fails { Fault } {
+    if path == "" || path.starts_with("/") || path.contains("\\") || path.split("/").any({ p => p == ".." }) {
+        fail Fault.Failed { message: "'$path' must be a path inside the review folder" }
+    }
+    let bytes = try {
+        let real = std.sys.Fs.resolve(std.path.join(dir, path))?
+        if !real.starts_with("$dir/") { fail Fault.Failed { message: "'$path' leads out of the review folder" } }
+        std.sys.Fs.read(real)?
+    } catch {
+        std.sys.IoError { kind, .. } => fail Fault.Failed { message: "$path could not be read ($kind)" }
+        Fault.Failed { message } => fail Fault.Failed { message }
+        Fault.Usage { message } => fail Fault.Usage { message }
+    }
+    if digest(bytes) != sha256 { fail Fault.Failed { message: "$path is not the file that was recorded; its SHA-256 differs" } }
+    bytes
+}
+
+priv fn record<T: std.Json>(dir: str, r: FileRef) -> T needs { std.sys.Fs } fails { Fault } {
+    let text = std.text.from_utf8_lossy(pinned(dir, r.path, r.sha256)?)
+    try { std.json.decode<T>(text)? } catch { bad => fail Fault.Failed { message: "${r.path}: ${bad.format()}" } }
+}
+
+priv fn blank(s: Option<str>) -> bool { (s ?? "").trim() == "" }
+
+priv fn need(ok: bool, message: str) fails { Fault } { if !ok { fail Fault.Failed { message: message.clone() } } }
+
+priv fn is_date(s: str) -> bool { (try std.time.parse_date(s)).ok() is .Some(_) }
+
+priv fn check_sources(dir: str, r: Review) needs { std.sys.Fs } fails { Fault } {
+    need(r.format == "quiet-precision/review-1", "the format has to be quiet-precision/review-1")?
+    need(r.scope == "candidate_review" || r.scope == "historical_comparison", "the scope has to be candidate_review or historical_comparison")?
+    need(r.title.trim() != "" && r.intent.trim() != "", "give the review a title, and the task it is about")?
+    need(r.baseline.revision.trim() != "" && r.candidate.revision.trim() != "", "name both revisions")?
+    need(r.checks.len() > 0, "list the claims being checked")?
+    let _ = pinned(dir, r.baseline.path, r.baseline.sha256)?
+    let _ = pinned(dir, r.candidate.path, r.candidate.sha256)?
+    let control: Control = record<Control>(dir, r.control)?
+    need(control.source.trim() != "", "the control record has to say who names the current revision")?
+    if control.current_revision == r.baseline.revision && control.current_sha256 == r.baseline.sha256 { return }
+    need(r.scope == "historical_comparison", "the baseline is not the current revision; update it, or make this a historical_comparison")?
+    let e: Exception = match r.exception { .Some(x) => record<Exception>(dir, x)?, .None => fail Fault.Failed { message: "a historical comparison needs an exception record" } }
+    need(e.scope == "historical_comparison" && e.baseline_revision == r.baseline.revision && e.baseline_sha256 == r.baseline.sha256 && e.current_sha256 == control.current_sha256 && e.owner.trim() != "" && e.reason.trim() != "",
+        "the exception has to name its owner, its reason and both revisions")?
+}
+
+priv fn check_claim(dir: str, r: Review, c: Claim) needs { std.sys.Fs } fails { Fault } {
+    need(c.id.trim() != "", "every claim needs an id")?
+    need(c.claim.trim() != "", "write the claim out")?
+    need(c.kind == "digital" || c.kind == "bench" || c.kind == "participant", "kind has to be digital, bench or participant")?
+    need(c.status == "pass" || c.status == "fail" || c.status == "pending", "status has to be pass, fail or pending")?
+    if c.status == "pending" {
+        need(!blank(c.next), "a pending claim has to say what to observe next")?
+        return need(c.witness.is_none(), "a pending claim can't carry evidence; finish it or remove the evidence")?
+    }
+    let w: Witness = match c.witness { .Some(x) => record<Witness>(dir, x)?, .None => fail Fault.Failed { message: "a finished claim needs evidence" } }
+    need(w.kind == c.kind, "the evidence is ${w.kind}, but the claim is ${c.kind}")?
+    let class = w.evidence
+    need(class == "MEASURED" || (c.kind == "digital" && (class == "AUTHORED" || class == "CALCULATED" || class == "SIMULATED")), "$class evidence can't support a ${c.kind} claim")?
+    need(w.check_id == c.id && w.result == c.status, "the evidence is for another claim or another result")?
+    need(w.candidate_sha256 == r.candidate.sha256, "the evidence is about a different version of the design")?
+    need(w.method.trim() != "" && w.observation.trim() != "", "the evidence has to say how it was gathered and what was seen")?
+    let _ = pinned(dir, w.payload.path, w.payload.sha256)?
+    if c.kind != "digital" {
+        need(!blank(w.operator) && !blank(w.specimen), "say who observed it, and which object or build they used")?
+        need(is_date(w.date ?? ""), "give the date it was observed, as YYYY-MM-DD")?
+    }
+}
+
+priv fn check_release(dir: str, r: Review, clean: bool, bench: bool) needs { std.sys.Fs } fails { Fault } {
+    if !r.release { return need(r.release_receipt.is_none(), "there is a release receipt, but release is false")? }
+    need(r.scope == "candidate_review" && clean && bench, "a release needs a current review, a passed bench claim, and nothing failed or pending")?
+    let d: Receipt = match r.release_receipt { .Some(x) => record<Receipt>(dir, x)?, .None => fail Fault.Failed { message: "a release needs the receipt of a person's decision" } }
+    need(d.kind == "human_release_record" && d.decision == "approved" && d.candidate_sha256 == r.candidate.sha256 && d.decider.trim() != "" && d.scope.trim() != "" && is_date(d.date),
+        "the receipt has to be a person's dated approval of exactly this design")?
+    let _ = pinned(dir, d.payload.path, d.payload.sha256)?
+}
+
+priv fn why(f: Fault) -> str { match f { .Failed { message } => message.clone(), .Usage { message } => message.clone() } }
+
+/// Checks the review whose record is the JSON `text` in the folder `dir`, a full path.
+pub fn check_review(dir: str, text: str) -> Outcome needs { std.sys.Fs } fails { Fault } {
+    let r = try { std.json.decode<Review>(text)? } catch { bad => fail Fault.Usage { message: "the review could not be read: ${bad.format()}" } }
+    let out = Outcome { errors: [], passed: [], failed: [], pending: [], released: false }
+    try { check_sources(dir, r)? } catch { f => { out.errors.push(why(f)); return out } }
+    let bench = false
+    let seen: Set<str> = Set.new()
+    for c in r.checks {
+        if !seen.insert(c.id.clone()) { out.errors.push("${c.id}: this id is used twice"); continue }
+        try {
+            check_claim(dir, r, c)?
+            match c.status {
+                "pass" => { out.passed.push(c.id.clone()); if c.kind == "bench" { bench = true } }
+                "fail" => out.failed.push(c.id.clone())
+                _ => out.pending.push((c.id.clone(), (c.next ?? "").clone()))
+            }
+        } catch { f => out.errors.push("${c.id}: ${why(f)}") }
+    }
+    let clean = out.errors.len() == 0 && out.failed.len() == 0 && out.pending.len() == 0
+    try { check_release(dir, r, clean, bench)?; out.released = r.release } catch { f => out.errors.push("release: ${why(f)}") }
+    out
+}
+
+/// The outcome for a person to read.
+pub fn Outcome.report(o: Outcome) -> str {
+    let out = if o.errors.len() == 0 { "The record is consistent.\n" } else { "The record has problems.\n" }
+    for e in o.errors { out.push("  problem  $e\n") }
+    for p in o.passed { out.push("  passed   $p\n") }
+    for f in o.failed { out.push("  failed   $f\n") }
+    for (id, next) in o.pending { out.push("  pending  $id: $next\n") }
+    out.push(if o.released { "A person's release decision is on file.\n" } else { "No release decision is recorded.\n" })
+    out
+}
+
+/// What a new review is about, and where its files are.
+pub struct Start { pub product: str, pub task: str, pub source: str, pub out: str }
+
+priv fn brief(w: Start, name: str, sha: str) -> str {
+    let product = w.product.trim()
+    let task = w.task.trim()
+    "# $product: Quiet Precision review
+
+Task: $task
+
+Baseline: `source/$name`, SHA-256 `$sha`. Keep it as it is. Change `candidate/$name`.
+
+## Compare
+
+- **Focus.** What does the person reach for or click first? What cue invites it?
+- **Tension.** Which two needs compete here, and what does each version cost?
+- **Purpose.** Take one detail away. What gets harder?
+
+## Roles
+
+1. **Lead** names the task, the decision and what would change it. Records the outcome.
+2. **Maker** makes the smallest change that answers the question, in `candidate/`.
+3. **Checker** is someone other than the maker. Tries the change with a failure or an interruption.
+
+These are roles to fill. Write down who really did each one.
+
+## Evidence
+
+| Class | Means |
+|---|---|
+| AUTHORED | Someone wrote or drew it |
+| CALCULATED | Worked out from the design |
+| SIMULATED | Run in a model or on sample data |
+| MEASURED | Observed on a real object, build or person |
+
+A claim about a real object or a person needs MEASURED evidence. Until then it stays pending, with the next thing to observe.
+
+After each change run `emerald-agent review pin review.json`, then `emerald-agent review check review.json`.
+"
+}
+
+/// Starts a review of the file `w.source` in the new folder `w.out`.
+pub fn start_review(w: Start) needs { std.sys.Fs } fails { Fault } {
+    let Start { product, task, source, out } = w.clone()
+    if product.trim() == "" || task.trim() == "" { fail Fault.Usage { message: "review new: --product and --task need words in them" } }
+    let name = (try std.path.file_name(source)).ok() ?? ""
+    try {
+        if std.sys.Fs.exists(out)? { fail Fault.Failed { message: "$out already exists; choose a new folder" } }
+        let bytes = std.sys.Fs.read(source)?
+        let sha = digest(bytes)
+        let first = Revision { path: "source/$name", sha256: sha.clone(), revision: "baseline" }
+        let control = "${std.json.encode_pretty(Control { source: "Copied from $source. Confirm that this is the current revision.", current_revision: "baseline", current_sha256: sha.clone() })}\n"
+        let review = Review {
+            format: "quiet-precision/review-1", scope: "candidate_review", title: product.trim().clone(), intent: task.trim().clone()
+            baseline: first, candidate: Revision { path: "candidate/$name", sha256: sha.clone(), revision: "candidate" }
+            control: FileRef { path: "control.json", sha256: digest(std.bytes.of_str(control)) }, exception: .None
+            checks: [Claim { id: "first-use", kind: "participant", claim: "A person who has not seen it can: ${task.trim()}", status: "pending", next: .Some("Watch one person try it without help. Write down their first action."), witness: .None }]
+            release: false, release_receipt: .None
+        }
+        for dir in ["source", "candidate"] { std.sys.Fs.make_dir_all(std.path.join(out, dir))? }
+        std.sys.Fs.write(std.path.join(out, "source/$name"), bytes)?
+        std.sys.Fs.write(std.path.join(out, "candidate/$name"), bytes)?
+        std.sys.write_text(std.path.join(out, "control.json"), control)?
+        std.sys.write_text(std.path.join(out, "review.json"), "${std.json.encode_pretty(review)}\n")?
+        std.sys.write_text(std.path.join(out, "brief.md"), brief(w, name, sha))?
+    } catch {
+        std.sys.IoError { kind, path } => fail Fault.Failed { message: "$path: $kind" }
+        Fault.Failed { message } => fail Fault.Failed { message }
+        Fault.Usage { message } => fail Fault.Usage { message }
+    }
+}
+
+/// Records the candidate as it is now. Evidence about the earlier version stops counting.
+pub fn pin_review(dir: str, text: str) -> str needs { std.sys.Fs } fails { Fault } {
+    let r = try { std.json.decode<Review>(text)? } catch { bad => fail Fault.Usage { message: "the review could not be read: ${bad.format()}" } }
+    r.candidate.sha256 = digest(try { std.sys.Fs.read(std.path.join(dir, r.candidate.path))? } catch { std.sys.IoError { kind, path } => fail Fault.Failed { message: "$path: $kind" } })
+    "${std.json.encode_pretty(r)}\n"
+}

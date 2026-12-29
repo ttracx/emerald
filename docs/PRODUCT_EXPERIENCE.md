@@ -96,6 +96,8 @@ Use examples that work with the current toolchain. Mark planned features as plan
 
 ## Review method
 
+`emerald-agent review` keeps the record these steps need, and the `emerald-design-review` skill walks through them.
+
 For each significant documentation or product change:
 
 1. Pin the source revision and relevant TXF authority.

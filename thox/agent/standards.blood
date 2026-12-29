@@ -1,0 +1,114 @@
+/// THOX's standards for code, screens and Quiet Precision, in one list. The model reads them, the
+/// Standards panel shows them, and [[review_text]] checks the ones a program can check.
+namespace agent
+
+/// Where a rule comes from.
+@derive(Eq, Copy)
+pub enum Source { Code, Screen, Precision }
+
+pub fn Source.title(s: Source) -> str {
+    match s { .Code => "Code", .Screen => "Screens (TXF 5.1)", .Precision => "Quiet Precision" }
+}
+
+/// One rule. `checked` says whether [[review_text]] looks for it; the rest need a person.
+pub struct Rule { pub id: str, pub source: Source, pub says: str, pub checked: bool = false }
+
+/// Every rule, in the order they are shown.
+pub fn rules() -> Vec<Rule> {
+    [
+        Rule { id: "C1", source: .Code, says: "Finish one working slice, with its test, before starting another." }
+        Rule { id: "C2", source: .Code, says: "Handle every failure. Never swallow an error." }
+        Rule { id: "C3", source: .Code, says: "Keep keys and passwords out of files.", checked: true }
+        Rule { id: "C4", source: .Code, says: "Leave no placeholder code or filler text.", checked: true }
+        Rule { id: "S1", source: .Screen, says: "Use TXF colours. Green #05A451 is the only brand green; red means danger.", checked: true }
+        Rule { id: "S2", source: .Screen, says: "Keep keyboard focus visible.", checked: true }
+        Rule { id: "S3", source: .Screen, says: "Give each view one main action, and say why a control is off." }
+        Rule { id: "S4", source: .Screen, says: "Use drawn icons, not emoji.", checked: true }
+        Rule { id: "S5", source: .Screen, says: "Say where work runs. An unreported place is unknown, never local." }
+        Rule { id: "Q1", source: .Precision, says: "Start with a verb: give each control one job." }
+        Rule { id: "Q2", source: .Precision, says: "Let form teach use: make the next step visible." }
+        Rule { id: "Q3", source: .Precision, says: "Tell the truth at the point of action. Claim only what an event or a test showed.", checked: true }
+        Rule { id: "Q4", source: .Precision, says: "Spend precision where people meet it: first run, errors, approvals." }
+        Rule { id: "Q5", source: .Precision, says: "Give every element a reason. Remove the ones that have none." }
+        Rule { id: "Q6", source: .Precision, says: "Make recovery part of the story: say what happened, what is safe and what to do next." }
+        Rule { id: "Q7", source: .Precision, says: "Change how things look only with evidence, and keep a way back." }
+    ]
+}
+
+/// Something [[review_text]] found, on a line counted from 1.
+@derive(Eq, Show)
+pub struct Finding { pub rule: str, pub line: u64, pub says: str }
+
+/// Text that breaks a rule wherever it appears, in lower case, with the rule and what to do. Each is
+/// split so that this file does not contain it.
+priv fn patterns() -> Vec<(str, str, str)> {
+    [
+        ("S1", "#10${"b981"}", "is a retired green; use #05A451, or #37C77A for small text on dark")
+        ("S1", "#34${"d399"}", "belongs to MeshStack artwork; use #37C77A")
+        ("C4", "lorem ${"ipsum"}", "is filler text; write the real words")
+        ("C4", "todo: ${"implement"}", "is unfinished code; finish it or leave it out")
+        ("C3", "-----begin ${"private"} key", "is a private key; remove it and replace the key")
+        ("C3", "-----begin rsa ${"private"} key", "is a private key; remove it and replace the key")
+        ("Q3", "100% ${"secure"}", "can't be shown to be true; say what was tested")
+        ("Q3", "military${"-grade"}", "can't be shown to be true; say what was tested")
+        ("Q3", "blazing${"ly"} fast", "needs a measurement, with the machine it ran on")
+        ("Q3", "blazing ${"fast"}", "needs a measurement, with the machine it ran on")
+    ]
+}
+
+/// Whether `line` holds a word shaped like a cloud or model provider's secret key.
+priv fn holds_key(line: str) -> bool {
+    for prefix in ["AKIA", "sk-", "ghp_", "github_pat_", "xoxb-", "hf_"] {
+        let from = 0u64
+        while from < line.len() {
+            let rest = line[from..line.len()]
+            let at = match (try rest.find(prefix)).ok() { .Some(i) => from + i, .None => break }
+            let start = at == 0 || !word_byte(line.byte(at - 1))
+            let n = 0u64
+            while at + prefix.len() + n < line.len() && word_byte(line.byte(at + prefix.len() + n)) { n += 1 }
+            if start && n >= 16 { return true }
+            from = at + prefix.len()
+        }
+    }
+    false
+}
+
+priv fn word_byte(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '-' }
+
+/// Whether `line` holds a pictograph: U+1F300 to U+1FAFF, which is `F0 9F 8C..AB` in UTF-8.
+priv fn holds_emoji(line: str) -> bool {
+    let b = std.bytes.of_str(line)
+    for i in 0..b.len() { if b[i] == 0xf0 && i + 2 < b.len() && b[i + 1] == 0x9f && b[i + 2] >= 0x8c && b[i + 2] <= 0xab { return true } }
+    false
+}
+
+/// Checks `text` against the rules marked `checked`. A line that holds `standards: allow ID`
+/// is passed over for that rule, for text that has to mention what it forbids.
+pub fn review_text(text: str) -> Vec<Finding> {
+    let out: Vec<Finding> = []
+    let known = patterns()
+    let shows_focus = text.contains(":focus-visible") || text.contains("focus-visible:")
+    let at = 0u64
+    for line in text.split("\n") {
+        at += 1
+        let low = line.lower()
+        let hits: Vec<(str, str)> = []
+        for (rule, needle, says) in known { if low.contains(needle) { hits.push((rule.clone(), "'$needle' $says")) } }
+        if !shows_focus && (low.contains("outline:none") || low.contains("outline: none") || low.contains("outline: 0;")) {
+            hits.push(("S2", "removes the focus ring; add a :focus-visible style"))
+        }
+        if holds_emoji(line) { hits.push(("S4", "an emoji; use a drawn icon or a word")) }
+        if holds_key(line) { hits.push(("C3", "looks like a secret key; remove it and replace the key")) }
+        for (rule, says) in hits {
+            if !low.contains("standards: allow ${rule.lower()}") { out.push(Finding { rule: rule.clone(), line: at, says: says.clone() }) }
+        }
+    }
+    out
+}
+
+/// `findings` as lines for a person or a model.
+pub fn describe(path: str, findings: Vec<Finding>) -> str {
+    let out = ""
+    for f in findings { out.push("$path:${f.line}: ${f.rule} ${f.says}\n") }
+    out
+}

@@ -1,0 +1,15 @@
+/// `agent`: a small coding agent for the terminal. It works with a model you run, asks before it
+/// changes anything, and holds its work to THOX's code, TXF and Quiet Precision standards.
+Package {
+    name: "agent"
+    entry: "agent.main"
+    deps: [
+        Dep { name: "diff" }
+        Dep { name: "http", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "terminal", caps: [.Env], allow_ffi: true }
+        Dep { name: "tui", caps: [.Env], allow_ffi: true }
+        Dep { name: "txf", caps: [] }
+        Dep { name: "ui.tokens" }
+    ]
+    ffi: Ffi {}
+}

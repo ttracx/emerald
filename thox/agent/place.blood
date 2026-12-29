@@ -1,0 +1,71 @@
+/// Where the model runs, worked out from its address. The answer decides what the screen says and
+/// whether the first message needs a review, so anything doubtful is refused instead of guessed.
+namespace agent
+
+/// Why something could not be done, with the exit code it deserves: `2` for a request that makes
+/// no sense, `1` for work that was tried and failed.
+@derive(Show, Eq)
+pub enum Fault {
+    Usage { message: str }
+    Failed { message: str }
+}
+
+/// A model behind an OpenAI-compatible `/chat/completions` address.
+pub struct Endpoint {
+    /// The base address without a trailing slash, such as `http://127.0.0.1:11434/v1`.
+    pub url: str,
+    pub model: str,
+    pub key: str,
+    pub place: txf.Locality,
+}
+
+/// The host in `http://host:port/path`, without brackets or port.
+priv fn host_of(rest: str) -> str {
+    let end = rest.len()
+    for i in 0..rest.len() { if rest.byte(i) == '/' { end = i; break } }
+    let authority = rest[0..end].clone()
+    if authority.starts_with("[") { return authority[1..(authority.find("]") ?? authority.len())].clone() }
+    authority[0..(authority.find(":") ?? authority.len())].clone()
+}
+
+priv fn octets(host: str) -> Option<[u64; 4]> {
+    let parts = host.split(".")
+    if parts.len() != 4 { return .None }
+    let out: [u64; 4] = [0; 4]
+    for i in 0..4 {
+        let n = try { std.num.parse_u64(parts[i])? } catch { std.Malformed { .. } => return .None, std.Overflow => return .None }
+        if n > 255 { return .None }
+        out[i] = n
+    }
+    .Some(out)
+}
+
+/// Whether `host` can only be on the network this machine is attached to.
+priv fn nearby(host: str) -> bool {
+    match octets(host) {
+        .Some(o) => o[0] == 10 || (o[0] == 192 && o[1] == 168) || (o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 100 && o[1] >= 64 && o[1] <= 127)
+        .None => host.ends_with(".local") || !(host.contains(".") || host.contains(":"))
+    }
+}
+
+/// The model `model` at `url`. A name ending in `cloud`, as Ollama writes it, is hosted even
+/// though the address is this machine. Refuses `https`, because Blood's TLS is unaudited and a
+/// key would travel through it, and refuses plain `http` to the internet.
+pub fn endpoint(url: str, model: str, key: str) -> Endpoint fails { Fault } {
+    let base = url.trim().clone()
+    while base.ends_with("/") { base = base[0..(base.len() - 1)].clone() }
+    if base.starts_with("https://") {
+        fail Fault.Usage { message: "$base needs TLS, which this build leaves out because Blood's TLS is unaudited. Run a gateway on this machine and point --url at it." }
+    }
+    if !base.starts_with("http://") { fail Fault.Usage { message: "'$base' is not an http:// address" } }
+    let host = host_of(base[7..base.len()].clone())
+    if host == "" || host.contains("@") { fail Fault.Usage { message: "'$base' names no usable host" } }
+    if model.trim() == "" { fail Fault.Usage { message: "choose a model with --model NAME or EMERALD_AGENT_MODEL" } }
+    let here = host == "localhost" || host == "::1" || (match octets(host) { .Some(o) => o[0] == 127, .None => false })
+    let place: txf.Locality = if here {
+        if model.ends_with(":cloud") || model.ends_with("-cloud") { .Hosted { provider: "Ollama Cloud" } } else { .Local }
+    } else if nearby(host) { .Mesh { device: host.clone() } } else {
+        fail Fault.Usage { message: "$host is on the internet, and plain http would expose your code on the way. Use a gateway on this machine." }
+    }
+    Endpoint { url: base, model: model.trim().clone(), key: key.trim().clone(), place }
+}

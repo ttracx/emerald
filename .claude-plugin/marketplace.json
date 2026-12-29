@@ -6,7 +6,7 @@
     {
       "name": "emerald-engineering",
       "source": "./plugins/emerald-engineering",
-      "description": "Create new Emerald apps, convert existing ones and hand work between agents with evidence."
+      "description": "Create and convert Emerald apps, review designs with Quiet Precision, run the terminal agent and hand off work with evidence."
     }
   ]
 }
