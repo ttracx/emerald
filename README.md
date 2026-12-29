@@ -1,5 +1,36 @@
 <div align="center">
 
+<img src="docs/assets/emerald.svg" alt="Emerald" width="320">
+
+**Emerald: the THOX engineering environment for the Blood language.**
+
+[Get started](#emerald) · [Engineering plugin](plugins/emerald-engineering/) · [Quiet Precision review](docs/reviews/quiet-precision/decision.md) · [Upstream](https://github.com/anomalyco/blood)
+
+</div>
+
+# Emerald
+
+Emerald is a THOX-branded fork and engineering experience built on [Blood](https://github.com/anomalyco/blood). It preserves the upstream compiler and language foundation while adding task-led workflows for creating applications, converting existing applications, and coordinating agent teams.
+
+**Start with one route:** invoke `/emerald` in a compatible Claude Code session with the `plugins/emerald-engineering` plugin loaded. The lead skill routes work to Create, Convert, or Team Handoff. The compiler command remains `blood`; an Emerald CLI rename has not been implemented.
+
+- **Create:** plan, scaffold, test, and document a new application using the actual Blood toolchain.
+- **Convert:** inventory an existing application, establish a baseline, migrate incrementally, and verify behavior.
+- **Resume:** use a durable handoff to identify current state, evidence, blockers, and the next owner.
+- **Brand:** follow the normative THOX TXF 5.1 experience standard and the canonical token pack referenced in [the Emerald brand mapping](docs/brand/TXF.md).
+
+The inherited language is still pre-alpha. Preserve the upstream warnings, contribution rules, MIT license, security limitations, and authorship notices. Emerald branding does not imply compiler maturity, security certification, or production readiness.
+
+## Emerald
+1. Install and verify the Blood toolchain using the upstream instructions below.
+2. Load the plugin from this checkout: `claude --plugin-dir ./plugins/emerald-engineering`.
+3. Invoke `/emerald` and state the outcome you need.
+4. Require each implementation lane to return changed paths, commit IDs, exact test commands/results, unresolved risks, and a resume action.
+
+---
+
+<div align="center">
+
 <img src="docs/assets/blood.svg" alt="Blood" width="320">
 
 **A stupidly fast language for building anything.**
