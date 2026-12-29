@@ -29,16 +29,6 @@ The inherited language is still pre-alpha. Preserve the upstream warnings, contr
 
 ---
 
-<div align="center">
-
-<img src="docs/assets/blood.svg" alt="Blood" width="320">
-
-**A stupidly fast language for building anything.**
-
-[Website](https://blood-lang.org) · [Get started](#get-started) · [Guide](docs/guide/README.md) · [Examples](examples/README.md)
-
-</div>
-
 <p align="center">
   <a href="README.md">English</a> |
   <a href="README.zh.md">简体中文</a> |
