@@ -35,7 +35,7 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | `blood-dev kaizen --strict`, the repository hygiene gate | Pass |
 | `blood test apps/emerald/` with `emerald plant`, 2026-12-29, Linux x86-64 | 19 passed, 0 failed, 0 refused. Ten are new: the list format, a bug that fits zero or two places, the copy, the scratch folder, and the verb from end to end on an in-memory file system with scripted checks |
 | `emerald plant` on a real port: ThoxCode's theme generator, 17 listed bugs, the check being its comparison with the Rust original | `planted=17 caught=17 missed=0`, exit 0, 13 seconds |
-| The same with a bug no output can show (the older WCAG luminance threshold) | That line prints `MISSED`, the summary says `missed=1`, exit 1 |
+| A list of two bugs on the same port: one no output can show (the older WCAG luminance threshold) and one of the seventeen | The first prints `MISSED`, the second `caught`, `planted=2 caught=1 missed=1`, exit 1 |
 | `emerald plant` with a bug that fits nowhere, with a check that always fails, and with no arguments | Refused with exit 1, 1 and 2, each naming the cause. No scratch folder left behind |
 
 `pkg/ui` and `apps/bterm` together: 47 of 2,278 tests fail here, and the same 47 fail on unmodified Blood at `40b15fc`. All 47 are checks of the C window hosts for Linux, Windows and Android.
