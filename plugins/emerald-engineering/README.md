@@ -1,6 +1,6 @@
 # Emerald Engineering Plugin
 
-Claude Code plugin for THOX Emerald. It installs four specialist Agent Skills:
+Claude Code plugin for THOX Emerald. It provides one task-led entry point and three specialist workflows, aligned to the normative THOX TXF 5.1 experience standard:
 
 - emerald: lead orchestrator and task router.
 - emerald-create-app: new application delivery.
@@ -22,7 +22,7 @@ Use the skill names directly in a Claude Code session:
 - /emerald-convert-app
 - /emerald-team-handoff
 
-The master skill routes requests to specialist skills and the existing skills/blood/SKILL.md language workflow. The plugin does not replace upstream compiler documentation.
+The master skill routes requests to specialist skills and the existing skills/blood/SKILL.md language workflow. The plugin does not replace upstream compiler documentation. TXF authority and token-pack version distinctions are documented in ../../docs/brand/TXF.md. Quiet Precision review findings and the proposed first-run study live in ../../docs/reviews/quiet-precision/.
 
 ## Operating model
 
