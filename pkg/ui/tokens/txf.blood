@@ -31,7 +31,7 @@ pub fn ink(role: Ink, mode: Mode) -> u32 {
         Ink.Primary => Pair { dark: 0xfafafau32, light: 0x09090bu32 }
         Ink.Secondary => Pair { dark: 0xa1a1aau32, light: 0x52525bu32 }
         Ink.Muted => Pair { dark: 0x71717au32, light: 0x71717au32 }
-        Ink.Brand => Pair { dark: 0x37c77au32, light: 0x047c3du32 }
+        Ink.Brand => Pair { dark: 0x05a451u32, light: 0x047c3du32 }
         Ink.Focus => Pair { dark: 0x37c77au32, light: 0x047c3du32 }
         Ink.Link => Pair { dark: 0x60a5fau32, light: 0x1d4ed8u32 }
         Ink.Visited => Pair { dark: 0x919cf8u32, light: 0x5145cdu32 }
