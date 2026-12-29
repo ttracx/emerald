@@ -30,6 +30,7 @@ pub fn instructions(root: str) -> (str, Vec<str>) needs { std.sys.Fs } {
     let used: Vec<str> = []
     out.push("\nStandards. Follow them, and fix what the checker reports:\n")
     for r in rules() { out.push("- ${r.id} ${r.says}\n") }
+    if std.os.target() is .Windows { out.push("\nThis is Windows. run uses cmd, so write commands for cmd, not for sh or PowerShell.\n") }
     out.push("\nFor web screens in Emerald use the txf package, which has these built in.\n")
     for name in NOTES {
         let text = try { std.sys.Fs.read_text(std.path.join(root, name))? } catch { std.sys.IoError { .. } => continue, std.Malformed { .. } => continue }

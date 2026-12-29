@@ -15,6 +15,7 @@ Policy: THOX-REPO-001 v1.0
 - Done: second real port, the theme generator of ThoxCode (private), proven byte for byte beside its Rust original on Linux x86-64 and not in use. It lives in that repository, not here
 - Done: `emerald plant`, which plants listed bugs in copies of a package and reports each one a check lets through
 - Done: 0.2.0 developer release, tag `emerald-v0.2.0`, with `emerald plant`, after it ran on Linux x86-64 and on an Apple silicon Mac
+- Done: 0.3.0 developer release, tag `emerald-v0.3.0`: Windows x64, tested on one Windows 11 PC and inside ThoxCode there
 - Next: the first item in `docs/emerald/QUEUE.md`
 
 ## Key files
@@ -72,9 +73,8 @@ Policy: THOX-REPO-001 v1.0
 - Emerald Agent has only been used by its author, with small local models
 - THOX's internal Quiet Precision review files are not in this public repository. Do not add them without the owner's word
 - TXF Emerald is untested in Safari, Firefox and with a screen reader
-- The release has no Linux arm64 or Windows programs; only the two tested platforms are included
-- `emerald plant` has not run on Windows. Release 0.1.0 does not hold it; 0.2.0 does
-- Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
+- The release has no Linux arm64 programs; only the three tested platforms are included
+- Linux arm64 is untested. Whoever has the machine can run the quick start. On Windows only the `cli` template was tried; the web templates were not
 - The Mac programs are not signed or notarised
 - `docs/assets/ui.png` still shows the red UI. A new capture needs a Mac or a Linux desktop with Vulkan
 - TXF 5.1 is the standard; its token file still calls itself TXF 5.0, pack 0.2.0. Not a conflict, do not "fix" it
@@ -130,4 +130,4 @@ Three statements in the PR #2 handoff no longer hold: the `emerald` command now 
 | LICENSE, NOTICE.md | present |
 | User guide, quick start, development, screenshots | present |
 | Agent handoff | present |
-| Release | present: `emerald-v0.2.0` and `emerald-v0.1.0`, developer releases |
+| Release | present: `emerald-v0.3.0`, `emerald-v0.2.0` and `emerald-v0.1.0`, developer releases |

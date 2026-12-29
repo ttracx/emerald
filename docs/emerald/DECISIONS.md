@@ -26,6 +26,8 @@
 | 2026-12-29 | `emerald plant` runs a check on copies with one bug each, and takes the bugs from a list | The second port, ThoxCode's theme generator, needed this and had it as a shell script with Python inside. A port's proof is its comparison, so the tool that tests the comparison belongs with `convert`, written in Emerald. The bugs are a list a person writes, not changes the tool invents: each line names a mistake someone could make in that port, and a miss can be read | The list of bugs is better made by a tool that reads the port, and its misses can still be read |
 | 2026-12-29 | A bug must fit its file exactly once | A bug that lands in two places, or none, does not say which line the check failed to guard. It also makes the list fail loudly when the source moves on | Never |
 | 2026-12-29 | 0.2.0 holds `plant`; no version without a release | A version is a release with programs for both tested platforms. `plant` sat on `main` under 0.1.0 until it had run on the Mac, then 0.2.0 was cut the same day | Never |
+| 2026-12-29 | On Windows, a name that could open another file than it spells is refused, even where it would be harmless | Streams, devices, short names and dropped dots each open a way around the rules for secrets and `.git` | When std can give the final name of a file |
+| 2026-12-29 | 0.3.0 adds Windows x64 | It ran there, on one PC. Blood still calls Windows experimental, and so does Emerald | Never |
 
 ## Assumptions
 

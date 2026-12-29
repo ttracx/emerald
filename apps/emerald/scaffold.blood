@@ -22,7 +22,8 @@ pub struct ProjectFile { pub path: str, pub text: str }
 /// The package name for a project at `path`: its last segment, lowercased, with every other
 /// character than a letter, digit or `_` turned into `_`.
 pub fn package_name(path: str) -> str fails { Fault } {
-    let leaf = path.trim()
+    // A folder on Windows may be written with either slash.
+    let leaf = if std.path.host_flavor() is .Windows { path.trim().replace("\\", "/") } else { path.trim().clone() }
     while leaf.len() > 1 && leaf.ends_with("/") { leaf = leaf[0..(leaf.len() - 1)].clone() }
     let start = try { std.text.rfind(leaf, "/")? + 1 } catch { NotFound { .. } => 0 }
     let out = ""

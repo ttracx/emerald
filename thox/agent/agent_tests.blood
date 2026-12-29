@@ -40,6 +40,8 @@ test "a request is valid JSON whatever the person typed" {
 }
 
 test "paths stay in the workspace, and secrets and Git stay closed" {
+    // Windows' own paths have a test of their own below.
+    if std.os.target() is .Windows { return }
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/work/src")?
         std.sys.Fs.make_dir_all("/work-other")?
@@ -52,6 +54,40 @@ test "paths stay in the workspace, and secrets and Git stay closed" {
             assert (try inside("/work", bad)) is .Err(.Failed { .. })
         }
         assert inside("/work", ".env.example")? == "/work/.env.example"
+    }
+}
+
+test "Windows names that open another file than they spell are refused" {
+    for bad in [".env::$$DATA", "a.txt:hidden", "C:a.txt:hidden", "\\\\?\\C:\\w\\a.txt", ".env.", ".env ", "src/.git./config", "src\\.git \\config", "a?.txt", "ENV~1", "src\\GIT~1\\config", "NUL", "src/con.txt", "com1", "LPT9.log"] { assert slips_on_windows(bad) }
+    for fine in ["a.txt", ".", "..", "../b", "src\\a.txt", "C:\\w\\a.txt", "c:/w/.env.example", "notes..txt", "~a.txt", "a~b.txt", "console.log", "nullable.blood", "com10.txt", "common"] { assert !slips_on_windows(fine) }
+}
+
+test "on Windows, paths stay in the workspace whichever slash or case they use" {
+    if !(std.os.target() is .Windows) { return }
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("C:\\work\\src")?
+        std.sys.Fs.make_dir_all("C:\\work-other")?
+        std.sys.write_text("C:\\work\\src\\a.txt", "one\r\ntwo\r\n")?
+        std.sys.write_text("C:\\work-other\\b.txt", "no\n")?
+        for same in ["src/a.txt", "src\\a.txt", "C:\\work\\src\\a.txt", "C:/work/src/a.txt"] { assert inside("C:\\work", same)? == "C:\\work\\src\\a.txt" }
+        for itself in [".", "C:/work", "src\\.."] { assert inside("C:\\work", itself)? != "" }
+        assert inside("C:\\work", "new\\deep/file.txt")? == "C:\\work\\new\\deep\\file.txt"
+        for bad in ["..\\work-other\\b.txt", "C:\\work-other\\b.txt", "D:\\b.txt", "D:b.txt", "\\work-other\\b.txt", "\\\\host\\share\\b.txt", "src\\..\\..\\work-other\\b.txt", ".git\\config", ".GIT\\config", "src\\.env.local", ".ENV", "deploy.pem", ".env::$$DATA"] {
+            assert (try inside("C:\\work", bad)) is .Err(.Failed { .. })
+        }
+        // The model reads and writes plain line ends; the file keeps its own.
+        let step = plan("C:\\work", FunctionCall { name: "edit_file", arguments: "{\"path\":\"src/a.txt\",\"old\":\"one\\ntwo\",\"new\":\"one\\n2\"}" })
+        assert step is .Change { change } && change.path == "src/a.txt" && change.after == "one\r\n2\r\n"
+    }
+}
+
+test "an edit keeps the line ends of a file from Windows" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        std.sys.write_text("/w/a.txt", "one\r\ntwo\r\n")?
+        assert plan("/w", FunctionCall { name: "read_file", arguments: "{\"path\":\"a.txt\"}" }) == .Found { text: "1: one\n2: two\n3: \n" }
+        let step = plan("/w", FunctionCall { name: "edit_file", arguments: "{\"path\":\"a.txt\",\"old\":\"one\\ntwo\",\"new\":\"one\\n2\"}" })
+        assert step is .Change { change } && change.after == "one\r\n2\r\n"
     }
 }
 
@@ -310,5 +346,12 @@ test "a review starts pending, and changing the design voids its evidence" {
         r.release = true
         assert check_review("/r/out", std.json.encode(r))?.errors.len() >= 1
         assert digest([]) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+}
+
+test "an approved command runs in the workspace with this system's shell, and its exit code comes back" {
+    provide { std.sys.Host } {
+        assert run_command(shell_here(), ".", "echo one && exit 3").starts_with("[exit code 3]\none")
+        assert run_command(shell_here(), ".", "echo \"a b\"").contains("a b")
     }
 }

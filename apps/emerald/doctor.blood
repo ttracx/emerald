@@ -5,8 +5,9 @@ namespace emerald
 pub fn find_engine() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
     if std.sys.Env.var("EMERALD_ENGINE") is .Some(path) && path != "" { return .Some(path) }
     if std.sys.which("blood", .BinaryOnly) is .Some(path) { return .Some(path) }
-    let .Some(home) = std.sys.Env.var("HOME") else { return .None }
-    let installed = std.path.join(home, ".blood/bin/blood")
+    let windows = std.os.target() is .Windows
+    let .Some(home) = std.sys.Env.var(if windows { "USERPROFILE" } else { "HOME" }) else { return .None }
+    let installed = std.path.join(home, if windows { ".blood/bin/blood.exe" } else { ".blood/bin/blood" })
     if std.sys.Fs.exists(installed) ?? false { .Some(installed) } else { .None }
 }
 
@@ -44,8 +45,12 @@ pub fn cmd_doctor() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.
         Tool { name: "git", needed: true, why: "fetches packages" }
         Tool { name: "wasm-ld", needed: false, why: "WebAssembly builds only" }
     ]
+    if std.os.target() is .Windows { tools.push(Tool { name: "lld-link", needed: true, why: "links native builds; comes with LLVM" }) }
     for t in tools {
-        let found = match std.sys.which(t.name, .BinaryOnly) { .Some(path) => version_line(path), .None => Option<str>.None }
+        // The engine takes the compiler `BLOOD_CC` names before any on `PATH`.
+        let named = if t.name == "clang" { std.sys.Env.var("BLOOD_CC") ?? "" } else { "" }
+        let program = if named != "" { Option.Some(named) } else { match std.sys.which(t.name, .BinaryOnly) { .Some(path) => Option.Some(path), .None => in_llvm_folder(t.name) } }
+        let found = match program { .Some(path) => version_line(path), .None => Option<str>.None }
         let name = pad(t.name, 9)
         match found {
             .Some(line) => report.push("  ok       $name $line\n")
@@ -59,6 +64,15 @@ pub fn cmd_doctor() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.
     report.push(if ready { "ready\n" } else { "not ready\n" })
     std.sys.Stdio.write_out(report)?
     if ready { 0 } else { 1 }
+}
+
+/// Where LLVM's installer puts `name` on Windows. The engine looks there too, and the installer
+/// leaves `PATH` alone unless asked.
+priv fn in_llvm_folder(name: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if !(std.os.target() is .Windows) { return .None }
+    let .Some(programs) = std.sys.Env.var("ProgramFiles") else { return .None }
+    let file = std.path.join(programs, "LLVM/bin/$name.exe")
+    if std.sys.Fs.exists(file) ?? false { .Some(file) } else { .None }
 }
 
 /// `emerald version`: this build, then the engine it would run.

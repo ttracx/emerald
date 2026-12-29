@@ -86,7 +86,7 @@ priv fn pinned(dir: str, path: str, sha256: str) -> Vec<u8> needs { std.sys.Fs }
     }
     let bytes = try {
         let real = std.sys.Fs.resolve(std.path.join(dir, path))?
-        if !real.starts_with("$dir/") { fail Fault.Failed { message: "'$path' leads out of the review folder" } }
+        if !std.path.is_under_in(std.path.host_flavor(), real, dir) { fail Fault.Failed { message: "'$path' leads out of the review folder" } }
         std.sys.Fs.read(real)?
     } catch {
         std.sys.IoError { kind, .. } => fail Fault.Failed { message: "$path could not be read ($kind)" }
@@ -238,7 +238,7 @@ After each change run `emerald-agent review pin review.json`, then `emerald-agen
 pub fn start_review(w: Start) needs { std.sys.Fs } fails { Fault } {
     let Start { product, task, source, out } = w.clone()
     if product.trim() == "" || task.trim() == "" { fail Fault.Usage { message: "review new: --product and --task need words in them" } }
-    let name = (try std.path.file_name(source)).ok() ?? ""
+    let name = (try std.path.file_name_in(std.path.host_flavor(), source)).ok() ?? ""
     try {
         if std.sys.Fs.exists(out)? { fail Fault.Failed { message: "$out already exists; choose a new folder" } }
         let bytes = std.sys.Fs.read(source)?

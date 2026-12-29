@@ -28,6 +28,11 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | `web` template built, started and used in Chrome | Page loads without script errors; the form shows the API's answer |
 | `emerald convert` on a three-file TypeScript and JavaScript sample | Plan and starter project written; the starter's test passes |
 | `emerald convert` on an app of about 658,000 lines | Inventory of 2,986 files and 252 dependencies in under a second. It counts vendored code, and 232 dependencies needed a person |
+| 0.3.0 on Windows 11 x64 (one PC, Clang 23.1.7, Visual Studio 2022 tools), 2026-12-29: `blood test thox/agent apps/emerald` | 43 passed, 0 failed, 0 refused |
+| 0.2.0 on the same PC, as the baseline | Built, but every engine verb stopped with exit 126: Windows has no way to replace a running program. A project got its whole path as its name |
+| 0.3.0 on Windows: `new`, `doctor`, `check`, `lint`, `test`, `run`, `plant`, `handoff`, `agent` | Work, and exit codes come through. `plant` caught a bug and reported one the test cannot see |
+| Emerald Agent's folder rule on a real Windows disk | A junction out of the folder, `..\`, other drives, `.env::$DATA`, `.env.`, `.GIT\config`, `\\?\` and short names are refused; either slash and any letter case work inside |
+| Emerald Agent on Windows inside ThoxCode, Qwen2.5 14B on another computer | Answered a question, waited for approval, then changed exactly one line |
 | Engine verbs through `emerald` | Output and exit codes come from `blood` |
 | Fork colours: `pkg/ui`, `apps/bterm`, `pkg/tui`, `compiler/diag` tests | No new failures against unmodified Blood (below) |
 | Engine built from this source with `--dev` | Builds in about 3 minutes and prints the green accent |
@@ -48,14 +53,13 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | Not tested | Why |
 |---|---|
 | Emerald Agent's screen on macOS | Only its `ask` command was run there |
-| Emerald Agent on Windows, or with a hosted model | Only local models here. The review before anything is sent is covered by tests |
+| Emerald Agent with a hosted model | Only local models here. The review before anything is sent is covered by tests |
 | Emerald Agent on a large project or a long session | Only small folders were tried. The test machine produced about 3 words a second |
 | Emerald Agent with people | Nobody but its author has used it |
 | TXF Emerald in Safari and Firefox | Only Chrome here |
 | TXF Emerald with a screen reader | None here. Labels and roles are in the markup; how they sound is unknown |
 | TXF Emerald with real devices or services | The gallery uses sample data and sends nothing |
-| Linux arm64, Windows | No machine here |
-| `emerald plant` on Windows | It starts the check through the shell, which on Windows is `cmd.exe`; nothing there has been tried |
+| Linux arm64 | No machine here |
 | `emerald plant` on a large package or with a slow check | The one real run copied a package of 14 files 18 times. It runs the bugs one after another |
 | Native TXF components with a keyboard, a screen reader or reduced motion | Only still pictures were checked |
 | A second port proven with this repository's tools | ThoxCode's theme generator, about 1,500 lines of Rust, was ported in its own private repository: three output files the same byte for byte, 20 tests, the comparison tested with `emerald plant`. Linux x86-64 only, and not in use there |

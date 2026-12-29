@@ -2,7 +2,7 @@
 /// design reviews. One background task talks to the model and runs approved commands.
 namespace agent
 
-pub const VERSION: str = "0.2.0"
+pub const VERSION: str = "0.3.0"
 
 const USAGE: str = r#"usage: emerald-agent [FOLDER] [--model NAME] [--url URL] [--light]
        emerald-agent ask "QUESTION" [--root FOLDER] [--model NAME] [--url URL]
@@ -100,10 +100,10 @@ pub fn ask_model(at: Endpoint, body: str) -> Event needs { http.Client } {
 }
 
 /// Runs a session to its end without a screen.
-fn run_quietly(mut s: Session, first: Option<Job>) needs { http.Client, std.sys.Fs, std.sys.Process } {
+fn run_quietly(mut s: Session, first: Option<Job>) needs { http.Client, std.sys.Env, std.sys.Fs, std.sys.Process } {
     let next = first.clone()
     while next is .Some(job) {
-        let event = match job { .Think { body } => ask_model(s.endpoint, body), .Run { command } => Event.Ran { output: run_command(s.root, command) } }
+        let event = match job { .Think { body } => ask_model(s.endpoint, body), .Run { command } => Event.Ran { output: run_command(shell_here(), s.root, command) } }
         next = s.take(event)
     }
 }
@@ -135,7 +135,7 @@ fn lint_path(path: str, named: bool) -> u64 needs { std.sys.Fs, std.sys.Stdio } 
     let kind = std.sys.Fs.stat(path)?.kind
     if kind is .Dir {
         let total = 0u64
-        for e in std.sys.Fs.list(path)? { if !skipped(e.name) && !(e.kind is .Symlink) { total += lint_path(std.path.join(path, e.name), false)? } }
+        for e in std.sys.Fs.list(path)? { if !skipped(e.name) && !(e.kind is .Symlink) { total += lint_path(std.path.join_in(std.path.host_flavor(), path, e.name), false)? } }
         return total
     }
     if !(kind is .File) { return 0 }
@@ -177,7 +177,7 @@ fn cmd_review(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Fau
     }
     if o.words.len() != 1 || !(args[0] == "pin" || args[0] == "check") { fail Fault.Usage { message: "review: say new, or give pin or check one review.json" } }
     let file = std.sys.Fs.resolve(o.words[0])?
-    let dir = (try std.path.parent(file)).ok() ?? "/"
+    let dir = (try std.path.parent_in(std.path.host_flavor(), file)).ok() ?? "/"
     let text = std.text.from_utf8_lossy(std.sys.Fs.read(file)?)
     if args[0] == "pin" {
         std.sys.write_text(file, pin_review(dir, text)?)?
@@ -257,7 +257,7 @@ fn on_key(mut a: App, ev: terminal.Event, rx: [u8]) -> (tui.Action, Option<Job>)
 
 /// The background task: takes one job at a time and sends back what came of it. A `true` in
 /// `halts` ends a question to the model early; a command runs to its end or its time limit.
-fn work(root: str, at: Endpoint, jobs: std.sync.Channel<Job>, inbox: std.sync.Channel<Msg>, halts: std.sync.Channel<bool>, waker: terminal.Waker) needs { http.Client, std.sys.Process, std.tasks.Tasks, terminal.TermWakeSys } {
+fn work(root: str, at: Endpoint, jobs: std.sync.Channel<Job>, inbox: std.sync.Channel<Msg>, halts: std.sync.Channel<bool>, waker: terminal.Waker, shell: str) needs { http.Client, std.sys.Process, std.tasks.Tasks, terminal.TermWakeSys } {
     while (try jobs.recv()).ok() is .Some(job) {
         // A stop meant for earlier work must not end this one.
         while halts.try_recv() is .Ok(_) {}
@@ -266,7 +266,7 @@ fn work(root: str, at: Endpoint, jobs: std.sync.Channel<Job>, inbox: std.sync.Ch
                 ask_model(at, body)
                 { let _ = (try halts.recv()).ok(); Event.Halted }
             }
-            .Run { command } => Event.Ran { output: run_command(root, command) }
+            .Run { command } => Event.Ran { output: run_command(shell, root, command) }
         }
         if inbox.send(Msg.FromWorker { event }) is .Err(_) { return }
         waker.wake()
@@ -295,9 +295,10 @@ fn cmd_chat(args: [str]) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std
     defer std.sync.Channel.release(halts)
 
     let status = 0i32
+    let shell = shell_here()
     scope {
         let worker = fork {
-            work(root, at, jobs, inbox, halts, waker)
+            work(root, at, jobs, inbox, halts, waker, shell)
         }
         status = tui.run(
             mut rt, mut app, config, wake, inbox,

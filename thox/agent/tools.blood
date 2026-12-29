@@ -56,9 +56,40 @@ pub fn clip(text: str) -> str {
     "${text[0..end]}[cut here: ${text.len() - end} more bytes]"
 }
 
+/// `full` as the workspace shows it: relative to `root`, with `/` on every system.
+priv fn in_workspace(root: str, full: str) -> str {
+    let flavor = std.path.host_flavor()
+    let rel = std.path.relative_in(flavor, root, full)
+    if flavor is .Windows { rel.replace("\\", "/") } else { rel }
+}
+
+/// Whether `path` could name another file on Windows than the one it spells: a stream (`.env::$$DATA`),
+/// a device or verbatim path (`\\?\`, `NUL`), a short name (`ENV~1`), or a name whose last dot or
+/// space Windows drops (`.env.`).
+pub fn slips_on_windows(path: str) -> bool {
+    let b = std.bytes.of_str(path)
+    let drive = b.len() >= 2 && b[1] == ':' && ((b[0] >= 'a' && b[0] <= 'z') || (b[0] >= 'A' && b[0] <= 'Z'))
+    let rest = if drive { path[2..path.len()].clone() } else { path.clone() }
+    if rest.contains(":") || rest.contains("?") { return true }
+    rest.replace("\\", "/").split("/").any({ name => name != "." && name != ".." && (name.ends_with(".") || name.ends_with(" ") || is_device(name) || is_short_name(name)) })
+}
+
+/// Whether Windows opens a device for `name` in any folder, whatever its extension.
+priv fn is_device(name: str) -> bool {
+    let stem = name[0..(name.find(".") ?? name.len())].trim().lower()
+    if stem == "con" || stem == "nul" || stem == "aux" || stem == "prn" || stem == "conin$$" || stem == "conout$$" { return true }
+    (stem.starts_with("com") || stem.starts_with("lpt")) && stem.len() == 4 && stem.byte(3) >= '0' && stem.byte(3) <= '9'
+}
+
+/// Whether `name` has the shape of the second name Windows may give a file: `~` and a digit.
+priv fn is_short_name(name: str) -> bool {
+    for i in 1..name.len() { if name.byte(i - 1) == '~' && name.byte(i) >= '0' && name.byte(i) <= '9' { return true } }
+    false
+}
+
 /// Whether `path` names a file that usually holds secrets.
 priv fn keeps_secrets(path: str) -> bool {
-    let leaf = (try std.path.file_name(path)).ok() ?? path
+    let leaf = (try std.path.file_name_in(std.path.host_flavor(), path)).ok() ?? path
     let low = leaf.lower()
     if low.ends_with(".example") || low.ends_with(".sample") { return false }
     low == ".env" || low.starts_with(".env.") || low.ends_with(".pem") || low.ends_with(".key") || low.ends_with(".p12") || low.starts_with("id_rsa") || low.starts_with("id_ed25519") || low == ".netrc" || low == "credentials"
@@ -67,22 +98,27 @@ priv fn keeps_secrets(path: str) -> bool {
 /// `path` as a full path inside `root`, following links. Fails with the reason when it leaves the
 /// workspace, belongs to Git, or usually holds secrets.
 pub fn inside(root: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
-    let full = std.path.normalize(if path.starts_with("/") { path.clone() } else { std.path.join(root, path) })
+    let flavor = std.path.host_flavor()
+    if flavor is .Windows && slips_on_windows(path) { fail Fault.Failed { message: "$path is not a plain file name on Windows" } }
+    let full = std.path.normalize_in(flavor, if std.path.is_abs_in(flavor, path) { path.clone() } else { std.path.join_in(flavor, root, path) })
     // A file that doesn't exist yet can't be followed, so follow its nearest folder that does.
     let known = full.clone()
     let rest = ""
     while !(try { std.sys.Fs.exists(known)? } catch { std.sys.IoError { .. } => false }) {
-        let up = (try std.path.parent(known)).ok() ?? "/"
+        let up = (try std.path.parent_in(flavor, known)).ok() ?? known
         if up == known { break }
         rest = "${known[up.len()..known.len()]}$rest"
         known = up
     }
     let real = try { std.sys.Fs.resolve(known)? } catch { std.sys.IoError { kind, .. } => fail Fault.Failed { message: "$path could not be opened ($kind)" } }
-    let final = std.path.normalize("$real$rest")
-    if final != root && !final.starts_with(if root == "/" { "/" } else { "$root/" }) {
+    let final = std.path.normalize_in(flavor, "$real$rest")
+    // Windows may spell one folder two ways, so the workspace itself is compared as a path, not as text.
+    let steps = std.path.relative_in(flavor, root, final)
+    let itself = steps == "" || steps == "."
+    if !itself && !std.path.is_under_in(flavor, final, root) {
         fail Fault.Failed { message: "$path is outside the workspace" }
     }
-    let within = "/${std.path.relative(root, final)}/"
+    let within = "/${in_workspace(root, final).lower()}/"
     if within.contains("/.git/") { fail Fault.Failed { message: "$path belongs to Git; use a git command instead" } }
     if keeps_secrets(final) { fail Fault.Failed { message: "$path usually holds secrets, so the agent does not open it" } }
     final
@@ -115,14 +151,20 @@ priv fn list_files(full: str, path: str) -> str needs { std.sys.Fs } fails { Fau
     if names.len() == 0 { "(empty)" } else { std.text.join(names, "\n") }
 }
 
+/// `text` with Windows line ends when `file` has them.
+priv fn with_ends_of(file: str, text: str) -> str {
+    if file.contains("\r\n") && !text.contains("\r") { text.replace("\n", "\r\n") } else { text.clone() }
+}
+
 priv fn read_lines(full: str, path: str, from: u64) -> str needs { std.sys.Fs } fails { Fault } {
     let lines = read_whole(full, path)?.split("\n")
     let out = ""
     let first = if from == 0 { 1 } else { from }
     if first > lines.len() { fail Fault.Failed { message: "$path has ${lines.len()} lines" } }
     for i in (first - 1)..lines.len() {
+        let line = if lines[i].ends_with("\r") { lines[i][0..(lines[i].len() - 1)].clone() } else { lines[i].clone() }
         if out.len() > RESULT_LIMIT - 200 { out.push("[stopped at line $i; read on with from=${i + 1}]"); break }
-        out.push("${i + 1}: ${lines[i]}\n")
+        out.push("${i + 1}: $line\n")
     }
     out
 }
@@ -134,9 +176,9 @@ priv fn search(root: str, full: str, text: str) -> str needs { std.sys.Fs } fail
     let dirs: Vec<str> = [full.clone()]
     while dirs.len() > 0 {
         let dir = (try dirs.pop()).ok() ?? ""
-        let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => { out.push("[could not open ${std.path.relative(root, dir)}]\n"); [] } }
+        let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => { out.push("[could not open ${in_workspace(root, dir)}]\n"); [] } }
         for e in entries {
-            let at = std.path.join(dir, e.name)
+            let at = std.path.join_in(std.path.host_flavor(), dir, e.name)
             if e.kind is .Dir { if !skipped(e.name) { dirs.push(at) }; continue }
             if !(e.kind is .File) || keeps_secrets(at) { continue }
             opened += 1
@@ -146,7 +188,7 @@ priv fn search(root: str, full: str, text: str) -> str needs { std.sys.Fs } fail
             let n = 0u64
             for line in body.split("\n") {
                 n += 1
-                if line.contains(text) { out.push("${std.path.relative(root, at)}:$n: ${line.trim()}\n") }
+                if line.contains(text) { out.push("${in_workspace(root, at)}:$n: ${line.trim()}\n") }
                 if out.len() > RESULT_LIMIT { return "${clip(out)}\n[more matches; use a longer text]" }
             }
         }
@@ -171,13 +213,14 @@ priv fn plan_or_fail(root: str, call: FunctionCall) -> Step needs { std.sys.Fs }
         "edit_file" => {
             let full = inside(root, path)?
             let before = read_whole(full, path)?
-            let old = a.old ?? ""
-            let new = a.new ?? ""
+            // The model sees lines without `\r`. In a file with Windows line ends, put them back.
+            let old = with_ends_of(before, a.old ?? "")
+            let new = with_ends_of(before, a.new ?? "")
             let times = if old == "" { 0 } else { std.text.count(before, old) }
             if times == 0 { fail Fault.Failed { message: "the text to replace is not in $path; read the file and copy it exactly" } }
             if times > 1 && !(a.all ?? false) { fail Fault.Failed { message: "the text to replace appears $times times in $path; include more of the lines around it, or set all to true to change every one" } }
             if old == new { fail Fault.Failed { message: "the new text is the same as the old" } }
-            .Change { change: Change { path: std.path.relative(root, full), full, after: before.replace(old, new), before: .Some(before) } }
+            .Change { change: Change { path: in_workspace(root, full), full, after: before.replace(old, new), before: .Some(before) } }
         }
         "write_file" => {
             let full = inside(root, path)?
@@ -185,7 +228,7 @@ priv fn plan_or_fail(root: str, call: FunctionCall) -> Step needs { std.sys.Fs }
             let before: Option<str> = if (try { std.sys.Fs.exists(full)? } catch { std.sys.IoError { .. } => false }) { .Some(read_whole(full, path)?) } else { .None }
             let after = match a.text { .Some(t) => t.clone(), .None => fail Fault.Failed { message: "write_file needs text" } }
             if before == .Some(after.clone()) { fail Fault.Failed { message: "$path already says exactly that" } }
-            .Change { change: Change { path: std.path.relative(root, full), full, before, after } }
+            .Change { change: Change { path: in_workspace(root, full), full, before, after } }
         }
         "run" => {
             let command = (a.command ?? "").trim().clone()
@@ -205,7 +248,7 @@ priv fn now_holds(change: Change) -> Option<str> needs { std.sys.Fs } fails { Fa
 pub fn apply(change: Change) needs { std.sys.Fs } fails { Fault } {
     if now_holds(change)? != change.before { fail Fault.Failed { message: "${change.path} changed while you were deciding, so nothing was written" } }
     try {
-        if (try std.path.parent(change.full)).ok() is .Some(dir) { std.sys.Fs.make_dir_all(dir)? }
+        if (try std.path.parent_in(std.path.host_flavor(), change.full)).ok() is .Some(dir) { std.sys.Fs.make_dir_all(dir)? }
         std.sys.write_text(change.full, change.after)?
     } catch { std.sys.IoError { kind, .. } => fail Fault.Failed { message: "${change.path} could not be written ($kind)" } }
 }
@@ -221,11 +264,20 @@ pub fn undo(change: Change) needs { std.sys.Fs } fails { Fault } {
 /// How long a command may take before it is stopped.
 pub const COMMAND_SECONDS: u64 = 120
 
-/// Runs an approved command in `root` and gives back its result for the model and the screen.
-pub fn run_command(root: str, command: str) -> str needs { std.sys.Process } {
-    let cmd = std.sys.command("sh")
-    std.sys.arg(mut cmd, "-c")
-    std.sys.arg(mut cmd, command)
+/// The shell approved commands run in: `sh`, and `cmd` on Windows.
+pub fn shell_here() -> str needs { std.sys.Env } {
+    if std.os.target() is .Windows { std.sys.shell_command("").program.clone() } else { "sh" }
+}
+
+/// Runs an approved command in `root` with `shell` and gives back its result for the model and the
+/// screen.
+pub fn run_command(shell: str, root: str, command: str) -> str needs { std.sys.Process } {
+    let cmd = if std.os.target() is .Windows { std.sys.Command.win_shell(shell, command) } else {
+        let sh = std.sys.command(shell)
+        std.sys.arg(mut sh, "-c")
+        std.sys.arg(mut sh, command)
+        sh
+    }
     std.sys.in_dir(mut cmd, root)
     cmd.stderr = .MergeStdout
     cmd.timeout_ns = COMMAND_SECONDS * 1_000_000_000

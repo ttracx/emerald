@@ -2,7 +2,7 @@
 namespace emerald
 
 /// The one place this build's `X.Y.Z` is stated.
-pub const VERSION_TRIPLE: str = "0.2.0"
+pub const VERSION_TRIPLE: str = "0.3.0"
 
 pub const USAGE: str = r#"usage: emerald <verb> [args]
 
@@ -85,7 +85,7 @@ pub fn run_own(verb: str, args: [str]) -> Option<u8> needs { std.sys.Env, std.sy
 }
 
 /// Hands `args` to the engine.
-priv fn run_engine(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys } {
+priv fn run_engine(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.ProcSys } {
     let .Some(engine) = find_engine() else {
         std.sys.Stdio.eprintln("emerald: the blood engine is not installed; run `emerald doctor`")
         return 127
@@ -94,7 +94,7 @@ priv fn run_engine(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.S
 }
 
 /// Hands `args` to the coding agent, which is a program of its own so that this one stays small.
-priv fn run_agent(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys } {
+priv fn run_agent(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.ProcSys } {
     let .Some(agent) = std.sys.which("emerald-agent", .BinaryOnly) else {
         std.sys.Stdio.eprintln("emerald: the agent is not installed. In a clone of github.com/ttracx/emerald, run:\n  blood build agent.main -o \"$$HOME/.blood/bin/emerald-agent\"")
         return 127
@@ -102,8 +102,26 @@ priv fn run_agent(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.St
     become(agent, args)
 }
 
+/// Runs `program args...` in this terminal, waits, and gives back its exit code. Windows can't
+/// replace a running program, so there Emerald stays until the other one ends.
+priv fn run_here(program: str, args: [str]) -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    let cmd = std.sys.command(program)
+    for a in args { std.sys.arg(mut cmd, a) }
+    let same_terminal = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    try {
+        let child = std.sys.spawn_io(cmd, same_terminal)?
+        match std.sys.IoChild.wait(move child)? { .Code { code } => code, _ => 1 }
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("emerald: could not start $program ($kind)")
+            126
+        }
+    }
+}
+
 /// Replaces this process with `program args...`, so exit codes, signals and terminals are its own.
-priv fn become(program: str, args: [str]) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.ProcSys } {
+priv fn become(program: str, args: [str]) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.ProcSys } {
+    if std.os.target() is .Windows { return run_here(program, args) }
     let argv: Vec<str> = [program.clone()]
     for a in args { argv.push(a.clone()) }
     try {

@@ -50,6 +50,7 @@ test "flags take a value after a space or an equals sign, and unknown ones are r
 test "package names come from the last path segment" {
     assert package_name("/tmp/My-App/")? == "my_app"
     assert package_name("api2")? == "api2"
+    if std.os.target() is .Windows { assert package_name("V:\\Dev\\My-App\\")? == "my_app" }
     assert (try package_name("9lives")) is .Err(.Usage { .. })
     assert (try package_name("/")) is .Err(.Usage { .. })
 }
@@ -263,7 +264,7 @@ test "plant names the bug the check caught and the one it let through, and exits
         assert cmd_plant(["/w/bugs.txt", "--in", "/w/pkg", "--run", "sh check.sh"])? == 1
         assert std.sys.Stdio.Capture.stdout_text()? == "  caught  limit raised\n  MISSED  step doubled\nplanted=2 caught=1 missed=1\n"
         assert std.sys.Fs.read_text("/w/pkg/a.blood")? == PACKAGE_FILE
-        assert !std.sys.Fs.exists("/tmp/emerald-plant-0")?
+        assert !std.sys.Fs.exists(std.path.join(std.sys.temp_dir(), "emerald-plant-0"))?
     }
 }
 
@@ -274,7 +275,7 @@ test "plant exits 0 only when every bug is caught, and keeps its copies when ask
         std.sys.write_text("/w/bugs.txt", "limit raised|a.blood|limit = 10|limit = 11\n")?
         assert cmd_plant(["/w/bugs.txt", "--in", "/w/pkg", "--run", "sh check.sh", "--keep"])? == 0
         assert std.sys.Stdio.Capture.stdout_text()?.contains("planted=1 caught=1 missed=0")
-        assert std.sys.Fs.read_text("/tmp/emerald-plant-0/unchanged/a.blood")? == PACKAGE_FILE
+        assert std.sys.Fs.read_text(std.path.join(std.sys.temp_dir(), "emerald-plant-0/unchanged/a.blood"))? == PACKAGE_FILE
     }
 }
 
@@ -285,7 +286,7 @@ test "plant refuses a check that fails before any bug is planted" {
         std.sys.write_text("/w/bugs.txt", TWO_BUGS)?
         let broken = plant_answer(["/w/bugs.txt", "--in", "/w/pkg", "--run", "sh check.sh"])
         assert broken.starts_with("failed: ") && broken.contains("fails on an unchanged copy")
-        assert !std.sys.Fs.exists("/tmp/emerald-plant-0")?
+        assert !std.sys.Fs.exists(std.path.join(std.sys.temp_dir(), "emerald-plant-0"))?
     }
 }
 
@@ -306,6 +307,6 @@ test "plant refuses a request it cannot act on" {
         std.sys.write_text("/w/twice.txt", "ambiguous|a.blood|let|var\n")?
         let twice = plant_answer(["/w/twice.txt", "--in", "/w/pkg", "--run", "true"])
         assert twice.starts_with("failed: ") && twice.contains("2 times")
-        assert !std.sys.Fs.exists("/tmp/emerald-plant-0")?
+        assert !std.sys.Fs.exists(std.path.join(std.sys.temp_dir(), "emerald-plant-0"))?
     }
 }
