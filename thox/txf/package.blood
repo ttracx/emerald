@@ -1,0 +1,10 @@
+/// `txf`: TXF Emerald, a variant of THOX Experience Fabric 5.1 written in Emerald. Typed
+/// components that render to HTML with no JavaScript. The four themes and every colour are TXF's.
+/// Pure: `caps: []`, no FFI.
+Package {
+    name: "txf"
+    src: "."
+    caps: []
+    deps: [Dep { name: "html" }]
+    test_deps: [Dep { name: "color" }]
+}

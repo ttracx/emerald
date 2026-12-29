@@ -59,6 +59,7 @@ These are the only Blood files Emerald edits. Expect merge conflicts here and no
 | Files | Change |
 |---|---|
 | `README.md`, `AGENTS.md`, `.gitignore`, `apps/README.md`, `docs/README.md`, `tools/docs-budget.tsv` | Front page, pointers to Emerald pages, their size caps, and letting the handoff be committed |
+| `workspace.blood` | Adds `thox/*` to the packages |
 | `pkg/ui/view.blood`, `pkg/ui/gpu/encode.blood` | Accent `#05A451` dark and `#047C3D` light; dark text `#FAFAFA` |
 | `pkg/ui/kit/button.blood`, `pkg/ui/kit/badge.blood` | Dark label on the green button; green badge text |
 | `pkg/ui/tokens/theme.blood` | Terminal accent |

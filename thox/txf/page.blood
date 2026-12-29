@@ -1,0 +1,89 @@
+/// A whole document, and the check that it follows the rules types can't express.
+namespace txf
+
+/// The Emerald product mark. It is not the THOX.ai logo.
+priv const MARK: str = r##"<svg class="txf-mark" viewBox="0 0 100 120" aria-hidden="true" focusable="false"><path fill="#37C77A" d="M24 0H76L67 22H33ZM0 24L24 0L33 22L22 33Z"/><path fill="#05A451" d="M76 0L100 24L78 33L67 22ZM100 24V96L78 87V33ZM0 24L22 33V87L0 96ZM33 22H67L78 33V87L67 98H33L22 87V33Z"/><path fill="#047C3D" d="M100 96L76 120L67 98L78 87ZM76 120H24L33 98H67Z"/><path fill="#036030" d="M24 120L0 96L22 87L33 98Z"/></svg>"##
+
+priv fn brand_mark() -> html.Html { html.Html.raw_trusted(MARK.clone()) }
+
+/// A page. `heading` becomes the only `<h1>`.
+pub struct Page {
+    pub title: str,
+    pub heading: str,
+    pub body: html.Html,
+    pub lede: str = "",
+    pub menu: Option<Menu> = .None,
+    pub dialogs: Vec<html.Html> = [],
+    pub theme: Theme = .System,
+    pub host: Host = .Desktop,
+    pub lang: str = "en",
+}
+
+/// The complete document with its styles inside. It loads nothing else.
+pub fn page(p: Page) -> html.Html {
+    let root = html.Attrs.new().set("lang", p.lang).set("data-host", p.host.attr()).set_if_some("data-theme", p.theme.attr())
+    let nav = match p.menu { .Some(m) => menu(m), .None => html.Html.empty() }
+    let shell = if p.menu.is_some() { "txf-shell txf-shell--menu" } else { "txf-shell" }
+    let css = stylesheet()
+    let lede = if p.lede == "" { html.Html.empty() } else { html"""
+        <p class="txf-lede">${p.lede}</p>
+        """ }
+    let dialogs = html.Html.concat(p.dialogs)
+    html"""
+    <!DOCTYPE html>
+    <html $root><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${p.title}</title><link rel="icon" href="data:,"><style>$css</style></head><body><a class="txf-skip" href="#main">Skip to content</a><div class="$shell">$nav<main id="main" tabindex="-1"><h1>${p.heading}</h1>$lede${p.body}</main></div>$dialogs</body></html>
+    """
+}
+
+/// Every value of `attribute="..."` in `text`, in order.
+priv fn values_of(text: str, attribute: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = text.split(" $attribute=\"")
+    for i in 1..parts.len() { out.push(parts[i][0..(parts[i].find("\"") ?? 0)].clone()) }
+    out
+}
+
+/// `text` cut into its page regions: the menu, each dialog, and the rest.
+priv fn regions(text: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let rest = text.clone()
+    for (open, close, name) in [("<nav class=\"txf-nav\"", "</nav>", "menu"), ("<dialog ", "</dialog>", "dialog")] {
+        let kept = ""
+        let parts = rest.split(open)
+        for i in 0..parts.len() {
+            if i == 0 { kept.push(parts[i]); continue }
+            let end = parts[i].find(close) ?? parts[i].len()
+            out.push((name.clone(), parts[i][0..end].clone()))
+            kept.push(parts[i][end..parts[i].len()])
+        }
+        rest = kept
+    }
+    out.push(("page", rest))
+    out
+}
+
+/// What a finished page gets wrong, in plain sentences; empty when it passes. Call it in a test
+/// for each page. It covers the rules that depend on the whole page: headings, ids, one primary
+/// action per region, dialog targets and dock size.
+pub fn audit(page: html.Html) -> Vec<str> {
+    let text = page.as_str().to_owned()
+    let out: Vec<str> = []
+    let headings = std.text.count(text, "<h1")
+    if headings != 1 { out.push("the page has $headings h1 headings; it needs exactly one") }
+    let ids: Set<str> = Set.new()
+    for id in values_of(text, "id") {
+        if id == "" { out.push("an element has an empty id") }
+        else if !ids.insert(id.clone()) { out.push("the id '$id' is used twice") }
+    }
+    for id in values_of(text, "commandfor") {
+        if !ids.contains(id) { out.push("a button opens or closes '$id', which is not on the page") }
+    }
+    for (name, part) in regions(text) {
+        let primaries = std.text.count(part, "txf-button--primary\"") + std.text.count(part, "txf-button--primary ")
+        if primaries > 1 { out.push("the $name has $primaries primary buttons; keep one") }
+    }
+    for count in values_of(text, "data-destinations") {
+        if (std.num.parse_u64(count) ?? 0) > DOCK_LIMIT { out.push("the menu has $count destinations; the phone dock holds $DOCK_LIMIT") }
+    }
+    out
+}

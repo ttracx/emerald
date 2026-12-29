@@ -1,0 +1,169 @@
+/// TXF's four themes as data. The stylesheet and the contrast tests both read this table, so a
+/// colour can't change in one and not the other.
+namespace txf
+
+/// What a page asks for. `System` follows the reader's light, dark and contrast settings.
+@derive(Eq, Show, Copy)
+pub enum Theme { System, Dark, Light, DarkContrast, LightContrast }
+
+/// The device class whose corner radius and target size the page uses.
+@derive(Eq, Show, Copy)
+pub enum Host { Desktop, Tablet, Phone, Ios, Macos, Windows }
+
+/// A colour laid over whatever is behind it at `percent` strength.
+@derive(Eq, Show, Copy)
+pub struct Tint { pub rgb: u32, pub percent: u8 }
+
+/// Every colour role of one theme, as `0xRRGGBB`. Names follow TXF's `--txf-*` roles; `boundary`
+/// is this variant's addition.
+@derive(Eq, Show)
+pub struct Palette {
+    pub canvas: u32, pub surface: u32, pub elev: u32,
+    pub border: u32,
+    /// The edge of a control a person has to find, at 3:1 or more. TXF's own `border` is quieter.
+    pub boundary: u32,
+    pub fg: u32, pub fg2: u32, pub fg3: u32,
+    pub primary: u32, pub on_primary: u32,
+    pub accent: u32, pub accent_soft: Tint,
+    pub mesh: u32, pub space: u32,
+    pub hosted: u32, pub hosted_text: u32, pub hosted_soft: Tint,
+    pub danger: u32, pub danger_soft: Tint,
+    pub focus: u32, pub scrim: Tint,
+}
+
+pub const DARK: Palette = Palette {
+    canvas: 0x09090b, surface: 0x18181b, elev: 0x27272a,
+    border: 0x3f3f46, boundary: 0x71717a,
+    fg: 0xfafafa, fg2: 0xa1a1aa, fg3: 0x96969f,
+    primary: 0x05a451, on_primary: 0x09090b,
+    accent: 0x37c77a, accent_soft: Tint { rgb: 0x05a451, percent: 16 },
+    mesh: 0x60a5fa, space: 0x818cf8,
+    hosted: 0xfbbf24, hosted_text: 0xfbbf24, hosted_soft: Tint { rgb: 0xfbbf24, percent: 10 },
+    danger: 0xf87171, danger_soft: Tint { rgb: 0xf87171, percent: 12 },
+    focus: 0x05a451, scrim: Tint { rgb: 0x09090b, percent: 62 },
+}
+
+pub const LIGHT: Palette = Palette {
+    canvas: 0xfafafa, surface: 0xffffff, elev: 0xf4f4f5,
+    border: 0xd4d4d8, boundary: 0x71717a,
+    fg: 0x09090b, fg2: 0x52525b, fg3: 0x71717a,
+    primary: 0x047c3d, on_primary: 0xffffff,
+    accent: 0x047c3d, accent_soft: Tint { rgb: 0xe6f4ec, percent: 100 },
+    mesh: 0x1d4ed8, space: 0x4338ca,
+    hosted: 0xf59e0b, hosted_text: 0xb45309, hosted_soft: Tint { rgb: 0xfef6e4, percent: 100 },
+    danger: 0xb91c1c, danger_soft: Tint { rgb: 0xfdecec, percent: 100 },
+    focus: 0x047c3d, scrim: Tint { rgb: 0x09090b, percent: 40 },
+}
+
+pub const DARK_CONTRAST: Palette = Palette {
+    canvas: 0x09090b, surface: 0x09090b, elev: 0x18181b,
+    border: 0xa1a1aa, boundary: 0xa1a1aa,
+    fg: 0xffffff, fg2: 0xe4e4e7, fg3: 0xd4d4d8,
+    primary: 0x05a451, on_primary: 0x09090b,
+    accent: 0x6bdda0, accent_soft: Tint { rgb: 0x05a451, percent: 16 },
+    mesh: 0x93c5fd, space: 0xa5b4fc,
+    hosted: 0xfcd34d, hosted_text: 0xfcd34d, hosted_soft: Tint { rgb: 0xfbbf24, percent: 10 },
+    danger: 0xf87171, danger_soft: Tint { rgb: 0xf87171, percent: 12 },
+    focus: 0xffffff, scrim: Tint { rgb: 0x09090b, percent: 62 },
+}
+
+pub const LIGHT_CONTRAST: Palette = Palette {
+    canvas: 0xffffff, surface: 0xffffff, elev: 0xf4f4f5,
+    border: 0x3f3f46, boundary: 0x3f3f46,
+    fg: 0x09090b, fg2: 0x27272a, fg3: 0x3f3f46,
+    primary: 0x036030, on_primary: 0xffffff,
+    accent: 0x036030, accent_soft: Tint { rgb: 0xe6f4ec, percent: 100 },
+    mesh: 0x1d4ed8, space: 0x4338ca,
+    hosted: 0xf59e0b, hosted_text: 0xb45309, hosted_soft: Tint { rgb: 0xfef6e4, percent: 100 },
+    danger: 0xb91c1c, danger_soft: Tint { rgb: 0xfdecec, percent: 100 },
+    focus: 0x09090b, scrim: Tint { rgb: 0x09090b, percent: 40 },
+}
+
+/// The `data-theme` value, or `None` for `System`, which sets no attribute.
+pub fn Theme.attr(t: Theme) -> Option<str> {
+    match t {
+        .System => .None
+        .Dark => .Some("dark")
+        .Light => .Some("light")
+        .DarkContrast => .Some("dark-hc")
+        .LightContrast => .Some("light-hc")
+    }
+}
+
+/// The theme a `data-theme` value names; anything else is `System`.
+pub fn Theme.named(s: str) -> Theme {
+    match s {
+        "dark" => .Dark
+        "light" => .Light
+        "dark-hc" => .DarkContrast
+        "light-hc" => .LightContrast
+        _ => .System
+    }
+}
+
+pub fn Host.attr(h: Host) -> str {
+    match h {
+        .Desktop => "desktop"
+        .Tablet => "tablet"
+        .Phone => "phone"
+        .Ios => "ios"
+        .Macos => "macos"
+        .Windows => "windows"
+    }
+}
+
+priv fn hex(rgb: u32) -> str {
+    let digits = "0123456789abcdef"
+    let out = "#"
+    for i in 0..6u32 { out.push_byte(digits.byte(((rgb >> (20 - 4 * i)) & 15).to_u64()) & 127) }
+    out
+}
+
+/// `t` as a CSS colour.
+pub fn Tint.css(t: Tint) -> str {
+    let solid = hex(t.rgb)
+    if t.percent >= 100 { solid } else { "color-mix(in srgb, $solid ${t.percent}%, transparent)" }
+}
+
+/// What `t` looks like over an opaque `ground`.
+pub fn Tint.over(t: Tint, ground: u32) -> u32 {
+    let out: u32 = 0
+    for shift in [16u32, 8, 0] {
+        let top = ((t.rgb >> shift) & 255) * t.percent.to_u32()
+        let under = ((ground >> shift) & 255) * (100 - t.percent.to_u32())
+        out = out | (((top + under + 50) / 100) << shift)
+    }
+    out
+}
+
+/// `p` as custom property declarations.
+pub fn Palette.css(p: Palette, scheme: str) -> str {
+    let rows: Vec<(str, str)> = [
+        ("canvas", hex(p.canvas)), ("surface", hex(p.surface)), ("elev", hex(p.elev)),
+        ("border", hex(p.border)), ("boundary", hex(p.boundary)),
+        ("fg", hex(p.fg)), ("fg2", hex(p.fg2)), ("fg3", hex(p.fg3)),
+        ("primary", hex(p.primary)), ("on-primary", hex(p.on_primary)),
+        ("accent", hex(p.accent)), ("accent-soft", p.accent_soft.css()),
+        ("mesh", hex(p.mesh)), ("space", hex(p.space)),
+        ("hosted", hex(p.hosted)), ("hosted-text", hex(p.hosted_text)), ("hosted-soft", p.hosted_soft.css()),
+        ("danger", hex(p.danger)), ("danger-soft", p.danger_soft.css()),
+        ("focus", hex(p.focus)), ("scrim", p.scrim.css()),
+    ]
+    let out = "color-scheme:$scheme;"
+    for (name, value) in rows { out.push("--txf-$name:$value;") }
+    out
+}
+
+/// The four themes, switched by `data-theme` on any element, or by the reader's settings when
+/// the page names none.
+pub fn themes_css() -> str {
+    let dark = DARK.css("dark")
+    let light = LIGHT.css("light")
+    let dark_hc = DARK_CONTRAST.css("dark")
+    let light_hc = LIGHT_CONTRAST.css("light")
+    let out = ":root,[data-theme=dark]{$dark}\n[data-theme=light]{$light}\n[data-theme=dark-hc]{$dark_hc}\n[data-theme=light-hc]{$light_hc}\n"
+    out.push("@media (prefers-color-scheme:light){:root:not([data-theme]){$light}}\n")
+    out.push("@media (prefers-contrast:more){:root:not([data-theme]){$dark_hc}}\n")
+    out.push("@media (prefers-contrast:more) and (prefers-color-scheme:light){:root:not([data-theme]){$light_hc}}\n")
+    out
+}

@@ -1,0 +1,248 @@
+/// The gallery's screens. Every device, person and file here is sample data, and each page says so.
+namespace gallery
+
+/// The places the menu lists.
+@derive(Eq, Copy)
+pub enum Screen { Parts, Chat, Devices, Files, Settings }
+
+/// One of this gallery's own addresses as a link. Only text written in this package goes in here:
+/// the one part that comes from a visitor, the chat's place, is matched to a known name first.
+priv fn path(p: str) -> html.Url { html.Url.raw_trusted(p.clone()) }
+
+priv fn to(p: str) -> txf.Act { .Go { to: path(p) } }
+
+priv fn submit(name: str, value: str) -> txf.Act { .Submit { name: name.clone(), value: value.clone() } }
+
+/// `body` inside a form that posts to `action`.
+priv fn form(action: str, body: html.Html) -> html.Html {
+    html"""
+        <form method="post" action="${path(action)}">$body</form>
+        """
+}
+
+priv fn menu(at: Screen) -> txf.Menu {
+    txf.Menu {
+        product: "TXF Emerald"
+        add: .Some(txf.Button { label: "Add a device", does: to("/devices/add"), icon: .Some(.Plus), emphasis: .Primary })
+        destinations: [
+            txf.Destination { label: "Parts", icon: .Home, to: path("/"), here: at == .Parts }
+            txf.Destination { label: "Chat", icon: .Chat, to: path("/chat"), here: at == .Chat }
+            txf.Destination { label: "Devices", icon: .Devices, to: path("/devices"), here: at == .Devices }
+            txf.Destination { label: "Files", icon: .Folder, to: path("/files"), here: at == .Files }
+        ]
+        settings: txf.Destination { label: "Settings", icon: .Settings, to: path("/settings"), here: at == .Settings }
+    }
+}
+
+priv fn screen(at: Screen, heading: str, lede: str, theme: txf.Theme, parts: Vec<html.Html>, dialogs: Vec<html.Html> = []) -> html.Html {
+    txf.page(txf.Page {
+        title: "$heading - TXF Emerald", heading: heading.clone(), lede: lede.clone(), theme, menu: .Some(menu(at)), dialogs: dialogs.clone()
+        body: txf.stack(parts)
+    })
+}
+
+/// Every component with each of its states.
+pub fn parts(theme: txf.Theme) -> html.Html {
+    let mini: txf.Locality = .Mesh { device: "ThoxMini" }
+    let routes: Vec<txf.Route> = [
+        .Known { at: .Local }, .Known { at: mini }, .Known { at: .Space { context: "Field team" } }
+        .Known { at: .Hosted { provider: "Acme Cloud" } }, .Unknown, .Unavailable { reason: "ThoxAir is off" }
+    ]
+    let buttons = txf.actions([
+        txf.Button { label: "Save", does: submit("do", "save"), emphasis: .Secondary }
+        txf.Button { label: "Learn more", does: to("/"), emphasis: .Quiet }
+        txf.Button { label: "Delete file", does: .Open { dialog: "delete" }, emphasis: .Danger }
+        txf.Button { label: "Save", does: submit("do", "again"), access: .Busy { label: "Saving" } }
+        txf.Button { label: "Send", does: submit("do", "send"), access: .Blocked { reason: "Choose where to run this first." } }
+    ])
+    let inputs = txf.stack([
+        txf.text_field(txf.TextField { name: "name", label: "Device name", hint: .Some("People in your Space see this.") })
+        txf.text_field(txf.TextField { name: "mail", label: "Email", kind: .Email, value: "ada.example.com", problem: .Some("Add an @ sign, as in ada@example.com.") })
+        txf.choice_field(txf.ChoiceField { name: "model", label: "Model", choices: [
+            txf.Choice { value: "small", label: "Small" }, txf.Choice { value: "large", label: "Large", blocked: .Some("needs ThoxMini") }
+        ] })
+        txf.segmented("place", "Run on", [
+            txf.Choice { value: "local", label: "This device" }, txf.Choice { value: "mesh", label: "ThoxMini" }
+            txf.Choice { value: "hosted", label: "Hosted", blocked: .Some("your team turned this off.") }
+        ], "local")
+        txf.checkbox("notify", "Tell me when it finishes", true)
+    ])
+    let badges = html.Html.concat([
+        txf.badge(.Neutral, "Draft"), txf.badge(.Info, "New"), txf.badge(.Ok, "Online"), txf.badge(.Warn, "Low storage")
+        txf.badge(.Error, "Failed"), txf.badge(.Busy, "Running"), txf.badge(.Unknown, "Not reported")
+    ])
+    let stop: Option<txf.Act> = .Some(submit("do", "stop"))
+    let progress = txf.stack([
+        txf.operation("Index photos", "ThoxMini", .Running, stop)
+        txf.operation("Copy archive", "ThoxAir", .Stopping, stop)
+        txf.operation("Summarise notes", "this device", .Partial { detail: "8 of 10 notes. Two are locked." })
+        txf.operation("Back up", "ThoxMini", .Failed { reason: "ThoxMini ran out of storage." })
+    ])
+    let receipts = txf.stack([
+        txf.receipt(.Pending { requested: "Relay on", by: "ThoxMini" })
+        txf.receipt(.Acknowledged { value: "Relay on", by: "ThoxMini", at: "09:41" })
+        txf.receipt(.Failed { requested: "Relay on", reason: "ThoxMini is off." })
+    ])
+    let gaps = txf.grid([
+        txf.region_state(.Empty, "No files yet", "Files you add show up here.", .Some(txf.Button { label: "Add a file", does: to("/files") }))
+        txf.region_state(.Loading, "Loading files", "Asking ThoxMini for its list.")
+        txf.region_state(.Offline, "ThoxAir is offline", "Its files come back when it reconnects.")
+        txf.region_state(.Denied, "You can't see this Space", "Ask its owner to add you.")
+        txf.region_state(.Stale, "Last updated Monday", "ThoxAir has not answered since.")
+        txf.region_state(.Failed, "The list did not load", "ThoxMini answered with an error.", .Some(txf.Button { label: "Load again", does: to("/devices") }))
+    ])
+    screen(.Parts, "Parts", "Every TXF Emerald component and the states it can be in. All names here are sample data.", theme, [
+        txf.grid([txf.card("Buttons", form("/", buttons)), txf.card("Where work runs", txf.stack([flow(html.each(routes, { r => txf.route_chip(r) }))]))])
+        txf.grid([txf.card("Inputs", form("/", inputs)), txf.stack([
+            txf.card("Status", flow(badges)), txf.card("Receipts", receipts)
+            txf.card("Loading", txf.skeleton(3, "Loading notes"))
+        ])])
+        txf.card("Operations", form("/", progress))
+        txf.card("Steps", txf.stack([txf.steps(["Name it", "Join the Mesh", "Set rules"], 1), txf.breadcrumb([
+            txf.Crumb { label: "Devices", to: .Some(path("/devices")) }, txf.Crumb { label: "ThoxMini" }
+        ])]))
+        txf.card("When there is nothing to show", gaps)
+        txf.grid([txf.notice(.Warn, "ThoxMini is almost full", "Two backups won't fit. Free 4 GB first."), txf.notice(.Error, "Backup failed", "ThoxMini stopped answering at 09:41.", .Some(txf.Button { label: "Try again", does: to("/devices") }))])
+    ], [txf.dialog("delete", "Delete survey.pdf?", txf.text("It is removed from ThoxMini. This can't be undone."), [
+        txf.Button { label: "Keep it", does: .Close { dialog: "delete" } }
+        txf.Button { label: "Delete file", does: .Close { dialog: "delete" }, emphasis: .Danger }
+    ])])
+}
+
+priv fn flow(parts: html.Html) -> html.Html {
+    html"""
+        <div class="txf-actions">$parts</div>
+        """
+}
+
+/// Where the chat can run, by the name used in its address.
+pub fn place(name: str) -> txf.Route {
+    match name {
+        "local" => .Known { at: .Local }
+        "mesh" => .Known { at: .Mesh { device: "ThoxMini" } }
+        "hosted" => .Known { at: .Hosted { provider: "Acme Cloud" } }
+        "off" => .Unavailable { reason: "ThoxAir is off. Turn it on, or choose another place." }
+        _ => .Unknown
+    }
+}
+
+/// How far a message got.
+pub enum Outcome { Writing, Review { draft: str }, Sent { draft: str }, Refused { draft: str } }
+
+/// Names one review: the place and the exact text. `accept` compares it before anything is sent.
+/// A real app signs with a secret key and also checks who is asking and when.
+pub fn request_id(where: str, draft: str) -> str { http.Cookie.sign(std.bytes.of_str("gallery sample key"), "$where|$draft") }
+
+/// The chat pattern: pick a place, write, and review whatever leaves the device.
+pub fn chat(theme: txf.Theme, where: str, outcome: Outcome) -> html.Html {
+    let route = place(where)
+    let here: txf.Route = .Known { at: .Local }
+    let talk: Vec<html.Html> = [
+        txf.message(txf.Message { author: "You", text: "Which of my notes mention the north pump?", time: "09:40", ran: here.clone(), mine: true })
+        txf.message(txf.Message { author: "Assistant", text: "Three notes do. The latest, from Tuesday, says the seal was replaced.", time: "09:40", ran: here })
+    ]
+    let picks = txf.actions([
+        pick("This device", "local", where), pick("ThoxMini", "mesh", where), pick("Acme Cloud", "hosted", where)
+        pick("ThoxAir", "off", where), pick("Not reported", "unknown", where)
+    ])
+    let action = path("/chat?at=$where")
+    let last = match outcome {
+        .Review { draft } => match route {
+            .Known { at } => txf.consent_panel(txf.Consent {
+                id: "review", to: at.clone(), data: draft.clone(), purpose: "Answer this message", scope: "This message only"
+                request: request_id(where, draft), action: action.clone(), carry: [("draft", draft.clone())]
+            }, action)
+            _ => txf.composer(txf.Composer { action: action.clone(), route: route.clone(), draft: draft.clone() })
+        }
+        .Refused { draft } => txf.stack([
+            txf.notice(.Error, "Not sent", "The message or the place changed after you reviewed it. Check it and send again.")
+            txf.composer(txf.Composer { action: action.clone(), route: route.clone(), draft: draft.clone() })
+        ])
+        .Sent { draft } => {
+            talk.push(txf.message(txf.Message { author: "You", text: draft.clone(), time: "Now", ran: route.clone(), mine: true }))
+            txf.stack([
+                txf.receipt(.Pending { requested: "Your message", by: match route { .Known { at } => at.name(), _ => "the device" } })
+                txf.composer(txf.Composer { action: action.clone(), route: route.clone() })
+            ])
+        }
+        .Writing => txf.composer(txf.Composer { action: action.clone(), route: route.clone() })
+    }
+    screen(.Chat, "Chat", "Choose where the next message goes. Anything that leaves this device is shown to you first. Sample only: nothing is sent.", theme, [picks, txf.stack(talk), last])
+}
+
+priv fn pick(label: str, name: str, now: str) -> txf.Button {
+    txf.Button { label: label.clone(), does: to("/chat?at=$name"), emphasis: if name == now { .Secondary } else { .Quiet }, icon: if name == now { .Some(.Check) } else { .None } }
+}
+
+/// The devices pattern. `relay` is what ThoxMini has reported about its relay setting.
+pub fn devices(theme: txf.Theme, relay: txf.Policy) -> html.Html {
+    let settle = if relay is .Pending { .. } {
+        txf.notice(.Info, "This page is standing in for ThoxMini", "A real device confirms by itself.", .Some(
+            txf.Button { label: "Confirm as ThoxMini", does: to(if relay == (txf.Policy.Pending { to: true }) { "/devices?relay=on" } else { "/devices" }) }
+        ))
+    } else { html.Html.empty() }
+    screen(.Devices, "Devices", "What each device last reported. Sample data.", theme, [
+        txf.grid([
+            txf.device_card(txf.Device { name: "This computer", icon: .Computer, kind: "ThoxOS desktop", reached: .Known { at: .Local }, tone: .Ok, status: "Online", open: txf.Button { label: "Open", does: to("/files") } })
+            txf.device_card(txf.Device { name: "ThoxMini", kind: "THOX device", reached: .Known { at: .Mesh { device: "ThoxMini" } }, tone: .Busy, status: "Running 1 job", open: txf.Button { label: "Open", does: to("/files") } })
+            txf.device_card(txf.Device { name: "ThoxAir", kind: "THOX device", reached: .Unavailable { reason: "Last seen Monday" }, tone: .Unknown, status: "Offline", open: txf.Button { label: "Open", does: to("/files"), access: .Blocked { reason: "ThoxAir has to be on." } } })
+        ])
+        txf.card("ThoxMini rules", form("/devices", txf.stack([
+            txf.policy_toggle(txf.PolicyToggle { name: "relay", label: "Relay for the Mesh", subject: "ThoxMini", state: relay.clone(), detail: "Passes messages between devices that can't reach each other." })
+            txf.policy_toggle(txf.PolicyToggle { name: "share", label: "Share files with Field team", subject: "ThoxMini", state: .ReadOnly { on: false, reason: "Your team manages this." } })
+            txf.policy_toggle(txf.PolicyToggle { name: "wake", label: "Wake for backups", subject: "ThoxMini", state: .Unknown })
+        ])))
+        settle
+    ])
+}
+
+/// The first step of adding a device.
+pub fn add_device(theme: txf.Theme) -> html.Html {
+    screen(.Devices, "Add a device", "Sample only: this step goes no further.", theme, [
+        txf.steps(["Name it", "Join the Mesh", "Set rules"], 0)
+        txf.card("Name it", form("/devices/add", txf.stack([
+            txf.text_field(txf.TextField { name: "name", label: "Device name", hint: .Some("Something you'd say out loud, such as Truck 2.") })
+            txf.actions([txf.Button { label: "Continue", does: submit("step", "1"), access: .Blocked { reason: "Joining needs a real device." } }, txf.Button { label: "Cancel", does: to("/devices"), emphasis: .Quiet }])
+        ])))
+    ])
+}
+
+/// The files pattern: where each file is kept, and sharing one after a review.
+pub fn files(theme: txf.Theme) -> html.Html {
+    let team: txf.Locality = .Space { context: "Field team" }
+    screen(.Files, "Files", "Each file says where it is kept. Sample data.", theme, [
+        txf.card("Survey", txf.file_list("Survey files", [
+            txf.FileRow { name: "survey.pdf", detail: "2.1 MB, edited Tuesday", stored: .Known { at: .Local } }
+            txf.FileRow { name: "north-pump.jpg", detail: "840 KB, edited Monday", stored: .Known { at: .Mesh { device: "ThoxMini" } } }
+            txf.FileRow { name: "handover.md", detail: "12 KB, edited Monday", stored: .Known { at: team.clone() } }
+            txf.FileRow { name: "readings.csv", detail: "Size not reported", stored: .Unknown }
+        ]), 2, html.Html.empty(), [txf.Button { label: "Share survey.pdf", does: .Open { dialog: "share" }, icon: .Some(.Share) }])
+        txf.card("Storage", txf.table("Used on each device", [txf.Column { title: "Device" }, txf.Column { title: "Used", number: true }, txf.Column { title: "Free", number: true }], [
+            ["This computer", "212 GB", "300 GB"], ["ThoxMini", "124 GB", "4 GB"], ["ThoxAir", "Not reported", "Not reported"]
+        ]))
+        txf.card("Activity", txf.history("Recent activity", [
+            txf.Event { title: "Copied north-pump.jpg", detail: "This computer to ThoxMini", time: "Mon 14:02", tone: .Ok, outcome: "Done" }
+            txf.Event { title: "Backed up Survey", detail: "ThoxMini ran out of storage", time: "Mon 03:00", tone: .Error, outcome: "Failed" }
+        ]))
+    ], [txf.consent(txf.Consent {
+        id: "share", to: team, data: "survey.pdf, 2.1 MB", purpose: "Let the Field team read it", scope: "Until you remove it"
+        request: request_id("space", "survey.pdf"), action: path("/files")
+    })])
+}
+
+/// The settings pattern, with the theme picker that every page follows.
+pub fn settings(theme: txf.Theme) -> html.Html {
+    let themes = [("system", "System"), ("dark", "Dark"), ("light", "Light"), ("dark-hc", "Dark contrast"), ("light-hc", "Light contrast")]
+    let choices: Vec<txf.Choice> = []
+    for (value, label) in themes { choices.push(txf.Choice { value: value.clone(), label: label.clone() }) }
+    screen(.Settings, "Settings", "", theme, [
+        txf.card("Appearance", form("/settings", txf.stack([
+            txf.segmented("theme", "Theme", choices, theme.attr() ?? "system")
+            txf.actions([txf.Button { label: "Use this theme", does: submit("do", "theme") }])
+        ])))
+        txf.settings([txf.SettingGroup { title: "Privacy", rows: [
+            txf.SettingRow { label: "Hosted places", detail: "Ask every time before sending", act: txf.Button { label: "Change", does: to("/settings"), access: .Blocked { reason: "Your team manages this." } } }
+            txf.SettingRow { label: "History", detail: "Kept on this device", act: txf.Button { label: "See activity", does: to("/files") } }
+        ] }])
+    ])
+}

@@ -1,0 +1,96 @@
+/// The vocabulary components share. Each type leaves out the states TXF forbids, so a screen that
+/// guesses a location or greys out a button without a reason doesn't compile.
+namespace txf
+
+/// Where work runs or data goes. Mesh names the device and Space names who shares it.
+@derive(Eq, Show)
+pub enum Locality { Local, Mesh { device: str }, Space { context: str }, Hosted { provider: str } }
+
+/// What is known about a location. There is no default: an unreported one is `Unknown`, which
+/// blocks sending, and never `Local`.
+@derive(Eq, Show)
+pub enum Route { Known { at: Locality }, Unknown, Unavailable { reason: str } }
+
+/// Whether a control can be used now. There is no plain "disabled"; `Blocked` shows its reason.
+@derive(Eq, Show)
+pub enum Access { Ready, Busy { label: str }, Blocked { reason: str } }
+
+/// What a control does. All of it works without JavaScript.
+@derive(Eq)
+pub enum Act {
+    /// Submits the surrounding form with `name=value`.
+    Submit { name: str, value: str }
+    /// Follows a link.
+    Go { to: html.Url }
+    /// Opens or closes the dialog with this id.
+    Open { dialog: str }
+    Close { dialog: str }
+}
+
+/// The meaning of a badge or notice. Each has a symbol as well as a colour.
+@derive(Eq, Show, Copy)
+pub enum Tone { Neutral, Info, Ok, Warn, Error, Busy, Unknown }
+
+/// How far an operation got. `Stopping` lasts until the host confirms, and only then `Stopped`.
+@derive(Eq, Show)
+pub enum Progress {
+    Queued
+    Waiting { on: str }
+    Running
+    Stopping
+    Stopped
+    Completed
+    Partial { detail: str }
+    Failed { reason: str }
+}
+
+/// A setting on another device, from what that device confirmed. A request is never shown as done.
+@derive(Eq, Show)
+pub enum Policy {
+    Unknown
+    Applied { on: bool }
+    /// `to` was asked for; the device still reports the opposite.
+    Pending { to: bool }
+    Rejected { on: bool, reason: str }
+    ReadOnly { on: bool, reason: str }
+}
+
+/// Whether a change reached its destination.
+@derive(Eq, Show)
+pub enum Receipt {
+    Pending { requested: str, by: str }
+    Acknowledged { value: str, by: str, at: str }
+    Failed { requested: str, reason: str }
+}
+
+/// The one-word label TXF gives a location.
+pub fn Locality.label(l: Locality) -> str {
+    match l { .Local => "Local", .Mesh { .. } => "Mesh", .Space { .. } => "Space", .Hosted { .. } => "Hosted" }
+}
+
+/// The place's own name, for sentences: "Sends to `name`".
+pub fn Locality.name(l: Locality) -> str {
+    match l {
+        .Local => "this device"
+        .Mesh { device } => device.clone()
+        .Space { context } => context.clone()
+        .Hosted { provider } => provider.clone()
+    }
+}
+
+/// Whether using `l` sends data off this device, which needs a review first.
+pub fn Locality.leaves_device(l: Locality) -> bool { !(l is .Local) }
+
+/// Why nothing can be sent along `r`, or `None` when it can.
+pub fn Route.blocker(r: Route) -> Option<str> {
+    match r {
+        .Known { .. } => .None
+        .Unknown => .Some("Where this runs has not been reported yet.")
+        .Unavailable { reason } => .Some(reason.clone())
+    }
+}
+
+/// Whether the operation can still be asked to stop.
+pub fn Progress.can_stop(p: Progress) -> bool {
+    match p { .Queued | .Waiting { .. } | .Running => true, _ => false }
+}

@@ -1,0 +1,52 @@
+/// Each screen passes TXF's audit, and nothing leaves the device without the review it was shown.
+namespace gallery
+
+priv fn body(r: http.Response) -> str { match r.body { .Text(t) => t.clone(), _ => "" } }
+
+test "every screen passes the audit in every theme" {
+    for theme in [txf.Theme.System, txf.Theme.Dark, txf.Theme.Light, txf.Theme.DarkContrast, txf.Theme.LightContrast] {
+        for page in [parts(theme), devices(theme, .Unknown), devices(theme, .Pending { to: true }), add_device(theme), files(theme), settings(theme)] {
+            assert txf.audit(page) == []
+        }
+        for where in ["local", "mesh", "hosted", "off", "unknown"] {
+            for outcome in [Outcome.Writing, Outcome.Review { draft: "hi" }, Outcome.Sent { draft: "hi" }, Outcome.Refused { draft: "hi" }] {
+                assert txf.audit(chat(theme, where, outcome)) == []
+            }
+        }
+    }
+}
+
+test "a local message is sent at once, a hosted one only after its review" {
+    provide { Site, http.Call.Loopback } {
+        assert body(http.call(.Post, "/chat?at=local", "", "draft=hi&send=now")).contains("Your message")
+        let review = body(http.call(.Post, "/chat?at=hosted", "", "draft=hi&send=review"))
+        assert review.contains("Send to Acme Cloud?") && !review.contains("Your message")
+    }
+    let id = request_id("hosted", "hi")
+    assert accept("hosted", [("draft", "hi"), ("consent", id.clone())]) is .Sent { .. }
+    assert accept("hosted", [("draft", "something else"), ("consent", id.clone())]) is .Refused { .. }
+    assert accept("mesh", [("draft", "hi"), ("consent", id)]) is .Refused { .. }
+    assert accept("hosted", [("draft", "hi"), ("send", "now")]) is .Review { .. }
+    assert accept("unknown", [("draft", "hi"), ("send", "now")]) is .Refused { .. }
+}
+
+test "a setting waits for its device, and a theme is remembered" {
+    provide { Site, http.Call.Loopback } {
+        assert http.call(.Post, "/devices", "", "relay=on").header("Location") == .Some("/devices?relay=turning-on")
+        assert body(http.call(.Get, "/devices?relay=turning-on")).contains("Waiting for ThoxMini to confirm")
+        let saved = http.call(.Post, "/settings", "", "theme=light-hc")
+        assert saved.status == 303 && (saved.header("Set-Cookie") ?? "").contains("theme=light-hc")
+        assert body(http.call(.Get, "/", "Cookie: theme=light-hc")).contains("data-theme=\"light-hc\"")
+        assert (http.call(.Post, "/settings", "", "theme=nope").header("Set-Cookie") ?? "").contains("theme=system")
+    }
+}
+
+test "typed text is escaped, and unknown addresses are refused" {
+    provide { Site, http.Call.Loopback } {
+        let page = body(http.call(.Post, "/chat?at=hosted", "", "draft=%3Cscript%3Ealert(1)%3C%2Fscript%3E"))
+        assert !page.contains("<script") && page.contains("&lt;script&gt;")
+        assert !body(http.call(.Get, "/chat?at=%22%3E%3Cscript%3E")).contains("<script")
+        assert http.call(.Get, "/nope").status == 404 && http.call(.Get, "/settings").status == 200
+        assert body(http.call(.Get, "/files")).contains("survey.pdf")
+    }
+}

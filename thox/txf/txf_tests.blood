@@ -1,0 +1,163 @@
+/// Contrast of every colour pair a component uses, and the rules each component keeps.
+namespace txf
+
+priv const THEMES: [(str, Palette); 4] = [("dark", DARK), ("light", LIGHT), ("dark contrast", DARK_CONTRAST), ("light contrast", LIGHT_CONTRAST)]
+
+priv fn rgb(c: u32) -> color.Rgb {
+    color.Rgb.from_srgb_u8(((c >> 16) & 255).to_u8(), ((c >> 8) & 255).to_u8(), (c & 255).to_u8())
+}
+
+priv fn contrast(a: u32, b: u32) -> f64 { color.contrast_ratio(rgb(a), rgb(b)) }
+
+test "text reads at 4.5 to 1 on every ground it is used on, in all four themes" {
+    for (name, p) in THEMES {
+        for ground in [p.canvas, p.surface, p.elev] {
+            for ink in [p.fg, p.fg2] { assert contrast(ink, ground) >= 4.5 }
+        }
+        for ground in [p.canvas, p.surface] {
+            for ink in [p.accent, p.mesh, p.space, p.hosted_text, p.danger, p.fg3] { assert contrast(ink, ground) >= 4.5 }
+            assert contrast(p.accent, p.accent_soft.over(ground)) >= 4.5
+            assert contrast(p.hosted_text, p.hosted_soft.over(ground)) >= 4.5
+            assert contrast(p.danger, p.danger_soft.over(ground)) >= 4.5
+            assert contrast(p.fg, p.danger_soft.over(ground)) >= 4.5
+            assert contrast(p.fg, p.hosted_soft.over(ground)) >= 4.5
+        }
+        assert contrast(p.on_primary, p.primary) >= 4.5
+    }
+}
+
+test "control edges, focus rings and the main button stand out at 3 to 1" {
+    for (name, p) in THEMES {
+        for ground in [p.canvas, p.surface] {
+            assert contrast(p.boundary, ground) >= 3.0
+            assert contrast(p.focus, ground) >= 3.0
+            assert contrast(p.primary, ground) >= 3.0
+        }
+    }
+}
+
+test "the contrast themes keep main and secondary text at 7 to 1" {
+    for p in [DARK_CONTRAST, LIGHT_CONTRAST] {
+        for ink in [p.fg, p.fg2] { assert contrast(ink, p.canvas) >= 7.0 && contrast(ink, p.elev) >= 7.0 }
+    }
+}
+
+test "colours print as six digits and tints as mixes" {
+    assert hex(0x09090b) == "#09090b" && hex(0x05a451) == "#05a451"
+    assert Tint { rgb: 0xe6f4ec, percent: 100 }.css() == "#e6f4ec"
+    assert Tint { rgb: 0x05a451, percent: 16 }.css() == "color-mix(in srgb, #05a451 16%, transparent)"
+    assert Tint { rgb: 0xffffff, percent: 50 }.over(0x000000) == 0x808080
+}
+
+test "component rules name no colours of their own" {
+    for part in RULES.split("#") {
+        let digits = part.len() >= 3 && is_hex(part.byte(0)) && is_hex(part.byte(1)) && is_hex(part.byte(2))
+        assert !digits
+    }
+}
+
+priv fn is_hex(b: u8) -> bool { (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') }
+
+priv fn save() -> Act { .Submit { name: "do", value: "save" } }
+
+test "a blocked button can't be pressed and says why on the page" {
+    let out = button(Button { label: "Save", does: save(), access: .Blocked { reason: "Choose a place first." } }).into_str()
+    assert out.contains("disabled") && out.contains("Choose a place first.")
+    assert out.contains("aria-describedby=\"why-save\"") && out.contains("id=\"why-save\"")
+}
+
+test "a busy submit button is disabled, so a form can't be sent twice" {
+    let out = button(Button { label: "Save", does: save(), access: .Busy { label: "Saving" } }).into_str()
+    assert out.contains("disabled") && out.contains("Saving") && out.contains("aria-busy=\"true\"")
+}
+
+test "a blocked link is not a link" {
+    let to = html.Url.parse("/go")?
+    let out = button(Button { label: "Go", does: .Go { to }, access: .Blocked { reason: "Offline." } }).into_str()
+    assert !out.contains("href") && out.contains("disabled")
+}
+
+test "names and messages from people are escaped" {
+    let bad = "<script>alert(1)</script>"
+    let to = message(Message { author: bad.clone(), text: bad.clone(), time: "09:41", ran: .Known { at: .Mesh { device: bad.clone() } } }).into_str()
+    assert !to.contains("<script>") && to.contains("&lt;script&gt;")
+    assert !text_field(TextField { name: "n", label: "Name", value: "\" onfocus=\"x" }).into_str().contains(" onfocus=\"x\"")
+}
+
+test "a password is never written back into the page" {
+    assert !text_field(TextField { name: "p", label: "Password", kind: .Password, value: "hunter2" }).into_str().contains("hunter2")
+}
+
+test "a field points to its problem" {
+    let out = text_field(TextField { name: "mail", label: "Email", kind: .Email, problem: .Some("Add an @ sign.") }).into_str()
+    assert out.contains("aria-invalid=\"true\"") && out.contains("aria-describedby=\"field-mail-note\"") && out.contains("id=\"field-mail-note\"")
+}
+
+test "a list with no valid value asks instead of picking one" {
+    let choices: Vec<Choice> = [Choice { value: "a", label: "A" }, Choice { value: "b", label: "B", blocked: .Some("offline") }]
+    let ask = choice_field(ChoiceField { name: "x", label: "X", choices: choices.clone(), value: .Some("b") }).into_str()
+    assert ask.contains("Choose one") && ask.contains("B (offline)")
+    assert !choice_field(ChoiceField { name: "x", label: "X", choices, value: .Some("a") }).into_str().contains("Choose one")
+}
+
+test "a pending setting still shows what the device last confirmed" {
+    let out = policy_toggle(PolicyToggle { name: "relay", label: "Relay", subject: "ThoxMini", state: .Pending { to: true } }).into_str()
+    assert out.contains("aria-checked=\"false\"") && out.contains("Waiting for ThoxMini") && out.contains("disabled")
+}
+
+test "stopping is not stopped, and a finished operation offers no Stop" {
+    let stop: Option<Act> = .Some(save())
+    assert operation("Index", "ThoxMini", .Running, stop).into_str().contains(">Stop<")
+    let stopping = operation("Index", "ThoxMini", .Stopping, stop).into_str()
+    assert !stopping.contains(">Stop<") && stopping.contains("Waiting for ThoxMini to confirm") && !stopping.contains("Stopped")
+    assert !operation("Index", "ThoxMini", .Stopped, stop).into_str().contains("Running")
+}
+
+priv fn send_box(route: Route, action: html.Url) -> str { composer(Composer { action: action.clone(), route: route.clone() }).into_str() }
+
+test "Send needs a known place, and a review when the message leaves the device" {
+    let action = html.Url.parse("/send")?
+    let local = send_box(.Known { at: .Local }, action)
+    assert local.contains("value=\"now\"") && !local.contains("disabled")
+    let hosted = send_box(.Known { at: .Hosted { provider: "Acme" } }, action)
+    assert hosted.contains("value=\"review\"") && !hosted.contains("value=\"now\"")
+    let unknown = send_box(.Unknown, action)
+    assert unknown.contains("disabled") && unknown.contains("has not been reported yet") && !unknown.contains(">Local<")
+    assert send_box(.Unavailable { reason: "ThoxMini is off." }, action).contains("ThoxMini is off.")
+}
+
+test "a review names the place and everything sent, and Cancel takes focus first" {
+    let out = consent(Consent {
+        id: "review", to: .Hosted { provider: "Acme" }, data: "This prompt", purpose: "Answer it"
+        scope: "This request only", request: "r-1", action: html.Url.parse("/send")?
+    }).into_str()
+    for part in ["Send to Acme?", "This prompt", "Answer it", "This request only", "value=\"r-1\"", "autofocus"] { assert out.contains(part) }
+    assert (out.find("Cancel") ?? 0) < (out.find("value=\"r-1\"") ?? 0)
+}
+
+test "a review in the page carries the text it shows, escaped" {
+    let out = consent_panel(Consent {
+        id: "review", to: .Hosted { provider: "Acme" }, data: "<b>hi</b>", purpose: "Answer it", scope: "This request only"
+        request: "r-1", action: html.Url.parse("/send")?, carry: [("draft", "<b>hi</b>")]
+    }, html.Url.parse("/chat")?).into_str()
+    assert !out.contains("<b>") && out.contains("name=\"draft\" value=\"&lt;b&gt;hi&lt;/b&gt;\"") && out.contains("href=\"/chat\"")
+}
+
+priv fn sample(body: html.Html) -> html.Html { page(Page { title: "T", heading: "H", body: body.clone() }) }
+
+test "the audit passes a sound page and names each fault" {
+    assert audit(sample(text("Fine"))) == []
+    let two = actions([Button { label: "A", does: save(), emphasis: .Primary }, Button { label: "B", does: save(), emphasis: .Primary }])
+    assert audit(sample(two)) == ["the page has 2 primary buttons; keep one"]
+    let twin = text_field(TextField { name: "a", label: "A" })
+    assert audit(sample(stack([twin.clone(), twin]))) == ["the id 'field-a' is used twice"]
+    let lost = button(Button { label: "Open", does: .Open { dialog: "nope" } })
+    assert audit(sample(lost)) == ["a button opens or closes 'nope', which is not on the page"]
+}
+
+test "a page in System theme sets no theme attribute, a chosen one does" {
+    let one = page(Page { title: "T", heading: "H", body: text("x") }).into_str()
+    assert !one.contains("<html lang=\"en\" data-host=\"desktop\" data-theme")
+    assert page(Page { title: "T", heading: "H", body: text("x"), theme: .LightContrast }).into_str().contains("data-theme=\"light-hc\"")
+    for t in [Theme.Dark, Theme.Light, Theme.DarkContrast, Theme.LightContrast] { assert Theme.named(t.attr() ?? "") == t }
+}

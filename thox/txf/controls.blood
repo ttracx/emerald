@@ -1,0 +1,267 @@
+/// Things a person presses, types in or chooses from.
+namespace txf
+
+/// How much a button asks for attention. A page region has at most one `Primary`; [[audit]]
+/// reports a second.
+@derive(Eq, Show, Copy)
+pub enum Emphasis { Primary, Secondary, Quiet, Danger }
+
+/// A button, or a link that looks like one when `does` is `Act.Go`.
+pub struct Button {
+    pub label: str,
+    pub does: Act,
+    pub emphasis: Emphasis = .Secondary,
+    pub icon: Option<Icon> = .None,
+    pub access: Access = .Ready,
+    pub wide: bool = false,
+}
+
+/// `text` as an id: lowercase letters and digits, with `-` between words.
+pub fn slug(text: str) -> str {
+    let out = ""
+    for b in std.bytes.of_str(text) {
+        let c = if b >= 'A' && b <= 'Z' { b + 32 } else { b }
+        if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') { out.push_byte(c & 127) }
+        else if out.len() > 0 && !out.ends_with("-") { out.push("-") }
+    }
+    out
+}
+
+/// The attributes that make a `<button>` do `act`.
+priv fn act_attrs(move a: html.Attrs, act: Act) -> html.Attrs {
+    match act {
+        .Submit { name, value } => (move a).set("type", "submit").set("name", name).set("value", value)
+        .Open { dialog } => (move a).set("type", "button").set("commandfor", dialog).set("command", "show-modal")
+        .Close { dialog } => (move a).set("type", "button").set("commandfor", dialog).set("command", "close")
+        .Go { .. } => (move a).set("type", "button")
+    }
+}
+
+/// The sentence under a blocked control. It is on the page, not in a tooltip, and the control
+/// points to it.
+priv fn why(id: str, access: Access) -> html.Html {
+    match access {
+        .Blocked { reason } => html"""
+            <span class="txf-why" id="$id">$reason</span>
+            """
+        _ => html.Html.empty()
+    }
+}
+
+/// A button. While `Busy` or `Blocked` it can't be pressed, and a blocked one says why.
+pub fn button(b: Button) -> html.Html {
+    let kind = match b.emphasis { .Primary => "primary", .Secondary => "secondary", .Quiet => "quiet", .Danger => "danger" }
+    let attrs = html.Attrs.new().class("txf-button").class("txf-button--$kind").class_if("txf-button--wide", b.wide)
+    let label = match b.access { .Busy { label } => label.clone(), _ => b.label.clone() }
+    let mark = match b.access {
+        .Busy { .. } => icon(.Busy)
+        _ => match b.icon { .Some(i) => icon(i), .None => html.Html.empty() }
+    }
+    if b.access is .Ready && b.does is .Go { to } {
+        let link = (move attrs).url("href", to)
+        return html"<a $link>$mark<span>$label</span></a>"
+    }
+    let why_id = "why-${slug(b.label)}"
+    let ready = act_attrs(move attrs, b.does).flag("disabled", !(b.access is .Ready))
+        .set_if_some("aria-busy", if b.access is .Busy { .. } { .Some("true") } else { .None })
+        .set_if_some("aria-describedby", if b.access is .Blocked { .. } { .Some(why_id.clone()) } else { .None })
+    let reason = why(why_id, b.access)
+    if b.access is .Blocked { .. } {
+        return html"""
+            <span class="txf-blocked"><button $ready>$mark<span>$label</span></button>$reason</span>
+            """
+    }
+    html"<button $ready>$mark<span>$label</span></button>"
+}
+
+/// A button that shows only `mark`. `label` is what a screen reader says and the tooltip shows.
+pub fn icon_button(mark: Icon, label: str, does: Act) -> html.Html {
+    let attrs = html.Attrs.new().class("txf-icon-button").set("aria-label", label).set("title", label)
+    let drawn = icon(mark)
+    if does is .Go { to } {
+        let link = (move attrs).url("href", to)
+        return html"<a $link>$drawn</a>"
+    }
+    let press = act_attrs(move attrs, does)
+    html"<button $press>$drawn</button>"
+}
+
+/// Buttons in a row that wraps on narrow screens.
+pub fn actions(buttons: Vec<Button>) -> html.Html {
+    let row = html.each(buttons, { b => button(b) })
+    html"""
+        <div class="txf-actions">$row</div>
+        """
+}
+
+/// What a [[TextField]] accepts, which also picks the phone keyboard.
+@derive(Eq, Show, Copy)
+pub enum FieldKind { Text, Email, Password, Number, Search, Lines { rows: u64 } }
+
+/// A labelled input. `problem` replaces `hint` and marks the field as invalid.
+pub struct TextField {
+    pub name: str,
+    pub label: str,
+    pub kind: FieldKind = .Text,
+    pub value: str = "",
+    pub hint: Option<str> = .None,
+    pub problem: Option<str> = .None,
+    pub required: bool = false,
+    /// What browsers may fill in, such as `email` or `current-password`.
+    pub autocomplete: str = "off",
+}
+
+/// The hint or problem under a field, whose id is `note`.
+priv fn field_note(note: str, hint: Option<str>, problem: Option<str>) -> html.Html {
+    if problem is .Some(text) {
+        let mark = icon(.Warn)
+        return html"""
+            <p class="txf-note txf-note--problem" id="$note">$mark<span>$text</span></p>
+            """
+    }
+    match hint {
+        .Some(text) => html"""
+            <p class="txf-note" id="$note">$text</p>
+            """
+        .None => html.Html.empty()
+    }
+}
+
+/// The attributes every form control shares.
+priv fn field_attrs(id: str, name: str, noted: bool, problem: bool) -> html.Attrs {
+    html.Attrs.new().class("txf-input").set("id", id).set("name", name)
+        .set_if_some("aria-describedby", if noted { .Some("$id-note") } else { .None })
+        .set_if_some("aria-invalid", if problem { .Some("true") } else { .None })
+}
+
+pub fn text_field(f: TextField) -> html.Html {
+    let id = "field-${slug(f.name)}"
+    let note = field_note("$id-note", f.hint, f.problem)
+    let attrs = field_attrs(id, f.name, f.hint.is_some() || f.problem.is_some(), f.problem.is_some())
+        .set("autocomplete", f.autocomplete).flag("required", f.required)
+    let control = match f.kind {
+        .Lines { rows } => {
+            let area = (move attrs).set("rows", std.text.show(rows))
+            html"<textarea $area>${f.value}</textarea>"
+        }
+        kind => {
+            let type_name = match kind {
+                .Email => "email", .Password => "password", .Number => "number", .Search => "search", _ => "text"
+            }
+            // A password is never written back into a page.
+            let value = if kind is .Password { "" } else { f.value.clone() }
+            let line = (move attrs).set("type", type_name).set("value", value)
+            html"<input $line>"
+        }
+    }
+    html"""
+        <div class="txf-field"><label for="$id">${f.label}</label>$control$note</div>
+        """
+}
+
+/// One option. A `blocked` one stays in the list with its reason.
+pub struct Choice { pub value: str, pub label: str, pub blocked: Option<str> = .None }
+
+/// A list to pick one from. With no valid `value` it asks for a choice instead of picking one.
+pub struct ChoiceField {
+    pub name: str,
+    pub label: str,
+    pub choices: Vec<Choice>,
+    pub value: Option<str> = .None,
+    pub hint: Option<str> = .None,
+    pub problem: Option<str> = .None,
+}
+
+/// Written tag by tag: `html` refuses to splice finished markup into a `<select>`.
+priv struct Options { priv ask: bool, priv chosen: str, priv choices: Vec<Choice> }
+
+impl html.Render for Options {
+    fn render_into(v: Self, mut b: html.Interpolator) {
+        b.with_buffer { buf =>
+            if v.ask { buf.element("option", [("value", ""), ("selected", ""), ("disabled", "")], "Choose one") }
+            for c in v.choices {
+                let label = match c.blocked { .Some(reason) => "${c.label} (${reason})", .None => c.label.clone() }
+                buf.element_with("option", { t =>
+                    t.attr("value", c.value)
+                    t.flag("selected", !v.ask && c.value == v.chosen)
+                    t.flag("disabled", c.blocked.is_some())
+                }) { o => o.text(label) }
+            }
+        }
+    }
+}
+
+pub fn choice_field(f: ChoiceField) -> html.Html {
+    let id = "field-${slug(f.name)}"
+    let note = field_note("$id-note", f.hint, f.problem)
+    let attrs = field_attrs(id, f.name, f.hint.is_some() || f.problem.is_some(), f.problem.is_some())
+    let chosen = f.value ?? ""
+    let known = f.choices.any({ c => c.value == chosen && c.blocked.is_none() })
+    let options = Options { ask: !known, chosen: chosen.clone(), choices: f.choices.clone() }
+    html"""
+        <div class="txf-field"><label for="$id">${f.label}</label><select $attrs>$options</select>$note</div>
+        """
+}
+
+/// Two to four short choices side by side. They are radio buttons, so arrow keys work.
+pub fn segmented(name: str, label: str, choices: Vec<Choice>, value: str) -> html.Html {
+    let items = html.each(choices, { c =>
+        let a = html.Attrs.new().set("type", "radio").set("name", name).set("value", c.value)
+            .flag("checked", c.value == value).flag("disabled", c.blocked.is_some())
+        html"""
+            <label class="txf-segment"><input $a><span>${c.label}</span></label>
+            """
+    })
+    let reasons = html.each(choices, { c => match c.blocked {
+        .Some(reason) => html"""
+            <p class="txf-note">${c.label}: $reason</p>
+            """
+        .None => html.Html.empty()
+    } })
+    html"""
+        <fieldset class="txf-segments"><legend>$label</legend><div class="txf-segments__row">$items</div>$reasons</fieldset>
+        """
+}
+
+/// A box to tick inside a form.
+pub fn checkbox(name: str, label: str, on: bool) -> html.Html {
+    let a = html.Attrs.new().set("type", "checkbox").set("name", name).set("value", "on").flag("checked", on)
+    html"""
+        <label class="txf-check"><input $a><span>$label</span></label>
+        """
+}
+
+/// A setting that lives on `subject`, another device. The switch shows what that device last
+/// confirmed; pressing it submits `name` with the value asked for.
+pub struct PolicyToggle {
+    pub name: str,
+    pub label: str,
+    pub subject: str,
+    pub state: Policy,
+    pub detail: str = "",
+}
+
+priv fn on_off(on: bool) -> str { if on { "On" } else { "Off" } }
+
+pub fn policy_toggle(t: PolicyToggle) -> html.Html {
+    let id = "policy-${slug(t.name)}"
+    let (shown, line, pressable): (bool, str, bool) = match t.state {
+        .Unknown => (false, "Not reported yet by ${t.subject}.", false)
+        .Applied { on } => (on, "${on_off(on)}. Confirmed by ${t.subject}.", true)
+        .Pending { to } => (!to, "Turning ${if to { "on" } else { "off" }}. Waiting for ${t.subject} to confirm.", false)
+        .Rejected { on, reason } => (on, "Still ${if on { "on" } else { "off" }}. ${t.subject} refused: $reason", true)
+        .ReadOnly { on, reason } => (on, "${on_off(on)}. $reason", false)
+    }
+    let word = match t.state { .Unknown => "?", _ => on_off(shown) }
+    let a = html.Attrs.new().class("txf-switch").class_if("txf-switch--pending", t.state is .Pending { .. })
+        .set("type", "submit").set("role", "switch").set("name", t.name).set("value", if shown { "off" } else { "on" })
+        .set("aria-checked", if shown { "true" } else { "false" }).set("aria-labelledby", "$id-label")
+        .set("aria-describedby", "$id-state").flag("disabled", !pressable)
+    let detail = if t.detail == "" { html.Html.empty() } else { html"""
+        <p class="txf-note">${t.detail}</p>
+        """ }
+    let tone = if t.state is .Rejected { .. } { "txf-note txf-note--problem" } else { "txf-note" }
+    html"""
+        <div class="txf-policy"><div><p class="txf-policy__label" id="$id-label">${t.label}</p>$detail<p class="$tone" id="$id-state">$line</p></div><button $a><span class="txf-switch__thumb"></span><span class="txf-switch__word">$word</span></button></div>
+        """
+}

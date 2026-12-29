@@ -1,0 +1,134 @@
+/// How the app tells a person what is going on.
+namespace txf
+
+priv fn Tone.icon(t: Tone) -> Icon {
+    match t {
+        .Neutral | .Info => .Info
+        .Ok => .Check
+        .Warn => .Warn
+        .Error => .Ban
+        .Busy => .Busy
+        .Unknown => .Help
+    }
+}
+
+priv fn Tone.css(t: Tone) -> str {
+    match t {
+        .Neutral => "neutral"
+        .Info => "info"
+        .Ok => "ok"
+        .Warn => "warn"
+        .Error => "error"
+        .Busy => "busy"
+        .Unknown => "unknown"
+    }
+}
+
+/// A short status: always a symbol and a word, never colour alone.
+pub fn badge(tone: Tone, text: str) -> html.Html {
+    let mark = icon(tone.icon())
+    html"""
+        <span class="txf-badge txf-badge--${tone.css()}">$mark<span>$text</span></span>
+        """
+}
+
+/// Where something runs or is stored. An unreported place reads `Unknown location`.
+pub fn route_chip(r: Route) -> html.Html {
+    let (kind, mark, text, title): (str, Icon, str, str) = match r {
+        .Known { at } => match at {
+            .Local => ("local", .Lock, "Local", "On this device")
+            .Mesh { device } => ("mesh", .Devices, "Mesh", "On $device")
+            .Space { context } => ("space", .People, "Space", "Shared with $context")
+            .Hosted { provider } => ("hosted", .Cloud, "Hosted", "At $provider")
+        }
+        .Unknown => ("unknown", .Help, "Unknown location", "Not reported yet")
+        .Unavailable { reason } => ("unknown", .Ban, "Unavailable", reason.clone())
+    }
+    let drawn = icon(mark)
+    let named: html.Html = match r {
+        .Known { at } => if at is .Local { html.Html.empty() } else { html"""
+            <span class="txf-chip__name">${at.name()}</span>
+            """ }
+        _ => html.Html.empty()
+    }
+    html"""
+        <span class="txf-chip txf-chip--$kind" title="$title">$drawn<span>$text</span>$named</span>
+        """
+}
+
+/// A message in the page. `Error` interrupts a screen reader; the others wait their turn.
+pub fn notice(tone: Tone, title: str, body: str, action: Option<Button> = .None) -> html.Html {
+    let role = if tone is .Error { "alert" } else { "status" }
+    let mark = icon(tone.icon())
+    let act = match action { .Some(b) => button(b), .None => html.Html.empty() }
+    html"""
+        <div class="txf-notice txf-notice--${tone.css()}" role="$role">$mark<div><p class="txf-notice__title">$title</p><p>$body</p></div>$act</div>
+        """
+}
+
+/// Why a region has no content.
+@derive(Eq, Show, Copy)
+pub enum Gap { Empty, Loading, Offline, Denied, Stale, Unknown, Failed }
+
+/// Stands in for a region's content: what happened, and the one thing to do about it.
+pub fn region_state(gap: Gap, title: str, body: str, action: Option<Button> = .None) -> html.Html {
+    let mark = icon(match gap {
+        .Empty => Icon.Folder
+        .Loading => Icon.Busy
+        .Offline => Icon.Offline
+        .Denied => Icon.Lock
+        .Stale => Icon.Clock
+        .Unknown => Icon.Help
+        .Failed => Icon.Warn
+    })
+    let a = html.Attrs.new().class("txf-gap").class_if("txf-gap--loading", gap is .Loading)
+        .set("role", if gap is .Failed { "alert" } else { "status" })
+        .set_if_some("aria-busy", if gap is .Loading { .Some("true") } else { .None })
+    let act = match action { .Some(b) => button(b), .None => html.Html.empty() }
+    html"""
+        <div $a>$mark<p class="txf-gap__title">$title</p><p>$body</p>$act</div>
+        """
+}
+
+/// Grey lines the shape of text that is on its way. `label` says what is loading.
+pub fn skeleton(lines: u64, label: str) -> html.Html {
+    let rows = html.build({ mut b => for _ in 0..lines { b.element("span", [("class", "txf-skeleton__line")], "") } })
+    html"""
+        <div class="txf-skeleton" role="status" aria-label="$label">$rows</div>
+        """
+}
+
+/// An operation and how far it got. `stop` shows only while stopping can still be asked for.
+pub fn operation(title: str, host: str, state: Progress, stop: Option<Act> = .None) -> html.Html {
+    let (tone, word, detail): (Tone, str, str) = match state {
+        .Queued => (.Neutral, "Queued", "Waiting for its turn on $host")
+        .Waiting { on } => (.Neutral, "Waiting", "Waiting for $on")
+        .Running => (.Busy, "Running", "On $host")
+        .Stopping => (.Busy, "Stopping", "Waiting for $host to confirm")
+        .Stopped => (.Neutral, "Stopped", "$host confirmed it stopped")
+        .Completed => (.Ok, "Completed", "On $host")
+        .Partial { detail } => (.Warn, "Partly done", detail.clone())
+        .Failed { reason } => (.Error, "Failed", reason.clone())
+    }
+    let mark = badge(tone, word)
+    let act = match stop {
+        .Some(does) => if state.can_stop() { button(Button { label: "Stop", does: does.clone(), icon: .Some(.Stop) }) } else { html.Html.empty() }
+        .None => html.Html.empty()
+    }
+    html"""
+        <div class="txf-operation" role="status"><div><p class="txf-operation__title">$title</p><p class="txf-note">$detail</p></div>$mark$act</div>
+        """
+}
+
+/// One line saying whether a change arrived.
+pub fn receipt(r: Receipt) -> html.Html {
+    let (tone, text): (Tone, str) = match r {
+        .Pending { requested, by } => (.Busy, "$requested requested. Waiting for $by to confirm.")
+        .Acknowledged { value, by, at } => (.Ok, "$value. Confirmed by $by at $at.")
+        .Failed { requested, reason } => (.Error, "$requested did not happen. $reason")
+    }
+    let mark = icon(tone.icon())
+    html"""
+        <p class="txf-receipt txf-receipt--${tone.css()}" role="status">$mark<span>$text</span></p>
+        """
+}

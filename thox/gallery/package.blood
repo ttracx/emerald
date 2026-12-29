@@ -1,0 +1,10 @@
+/// `gallery`: every TXF Emerald component and four whole screens, served on this machine.
+Package {
+    name: "gallery"
+    entry: "gallery.main"
+    deps: [
+        Dep { name: "html", caps: [] }
+        Dep { name: "http", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "txf", caps: [] }
+    ]
+}

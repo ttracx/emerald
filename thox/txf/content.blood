@@ -1,0 +1,134 @@
+/// Containers and records.
+namespace txf
+
+/// A titled block. `level` is the heading level, 2 to 6, so headings stay in order.
+pub fn card(title: str, body: html.Html, level: u8 = 2, aside: html.Html = html.Html.empty(), buttons: Vec<Button> = []) -> html.Html {
+    let n = if level < 2 { 2u8 } else if level > 6 { 6u8 } else { level }
+    let head = html.build({ mut b => b.element("h$n", [("class", "txf-card__title")], title) })
+    let foot = if buttons.is_empty() { html.Html.empty() } else { actions(buttons) }
+    html"""
+        <section class="txf-card"><header class="txf-card__head">$head$aside</header>$body$foot</section>
+        """
+}
+
+/// Blocks above one another with even space between them.
+pub fn stack(parts: Vec<html.Html>) -> html.Html {
+    let all = html.Html.concat(parts)
+    html"""
+        <div class="txf-stack">$all</div>
+        """
+}
+
+/// Blocks side by side that wrap when they run out of room.
+pub fn grid(parts: Vec<html.Html>) -> html.Html {
+    let all = html.Html.concat(parts)
+    html"""
+        <div class="txf-grid">$all</div>
+        """
+}
+
+/// A paragraph.
+pub fn text(s: str) -> html.Html { html"<p>$s</p>" }
+
+/// One fact about where something came from. `None` reads `Not reported`.
+pub struct Fact { pub name: str, pub value: Option<str> }
+
+/// Facts as a two-column list.
+pub fn facts(rows: Vec<Fact>) -> html.Html {
+    let body = html.each(rows, { f => match f.value {
+        .Some(v) => html"<div><dt>${f.name}</dt><dd>$v</dd></div>"
+        .None => html"""
+            <div><dt>${f.name}</dt><dd class="txf-facts__missing">Not reported</dd></div>
+            """
+    } })
+    html"""
+        <dl class="txf-facts">$body</dl>
+        """
+}
+
+/// A file and where it is stored.
+pub struct FileRow { pub name: str, pub detail: str, pub stored: Route, pub open: Option<html.Url> = .None }
+
+/// Files, each with its location.
+pub fn file_list(label: str, files: Vec<FileRow>) -> html.Html {
+    let mark = icon(.File)
+    let rows = html.each(files, { f =>
+        let place = route_chip(f.stored)
+        let name = match f.open {
+            .Some(to) => html"""
+                <a href="$to">${f.name}</a>
+                """
+            .None => html"<span>${f.name}</span>"
+        }
+        html"""
+            <li>$mark<div class="txf-row__main">$name<span class="txf-note">${f.detail}</span></div>$place</li>
+            """
+    })
+    html"""
+        <ul class="txf-rows" aria-label="$label">$rows</ul>
+        """
+}
+
+/// Something that happened.
+pub struct Event { pub title: str, pub detail: str, pub time: str, pub tone: Tone, pub outcome: str }
+
+/// What happened, in the order given.
+pub fn history(label: str, events: Vec<Event>) -> html.Html {
+    let rows = html.each(events, { e =>
+        let mark = badge(e.tone, e.outcome)
+        html"""
+            <li><div class="txf-row__main"><span>${e.title}</span><span class="txf-note">${e.detail}</span></div><time class="txf-note">${e.time}</time>$mark</li>
+            """
+    })
+    html"""
+        <ol class="txf-rows" aria-label="$label">$rows</ol>
+        """
+}
+
+/// A column of a [[table]].
+pub struct Column { pub title: str, pub number: bool = false }
+
+/// Plain data. Each row needs one cell per column; a short row is padded with blanks.
+pub fn table(caption: str, columns: Vec<Column>, rows: Vec<Vec<str>>) -> html.Html {
+    let head = html.each(columns, { c => if c.number { html"""
+        <th scope="col" class="txf-num">${c.title}</th>
+        """ } else { html"""
+        <th scope="col">${c.title}</th>
+        """ } })
+    let body = html.each(rows, { r =>
+        let cells = html.each_indexed(columns, { c, i =>
+            let cell = r.get_cloned(i) ?? ""
+            if c.number { html"""
+                <td class="txf-num">$cell</td>
+                """ } else { html"<td>$cell</td>" }
+        })
+        html"<tr>$cells</tr>"
+    })
+    html"""
+        <div class="txf-table" tabindex="0" role="region" aria-label="$caption"><table><caption>$caption</caption><thead><tr>$head</tr></thead><tbody>$body</tbody></table></div>
+        """
+}
+
+/// A turn in a conversation. `ran` is required, so a reply can't leave out where it came from.
+pub struct Message { pub author: str, pub text: str, pub time: str, pub ran: Route, pub mine: bool = false }
+
+pub fn message(m: Message) -> html.Html {
+    let side = if m.mine { "txf-message txf-message--mine" } else { "txf-message" }
+    let place = route_chip(m.ran)
+    html"""
+        <article class="$side"><header><span class="txf-message__author">${m.author}</span><time class="txf-note">${m.time}</time>$place</header><p>${m.text}</p></article>
+        """
+}
+
+/// A device: its name, what it is, how it is reached and whether it answers.
+pub struct Device { pub name: str, pub kind: str, pub reached: Route, pub tone: Tone, pub status: str, pub open: Button, pub icon: Icon = .Device }
+
+pub fn device_card(d: Device) -> html.Html {
+    let mark = icon(d.icon)
+    let state = badge(d.tone, d.status)
+    let place = route_chip(d.reached)
+    let go = button(d.open)
+    html"""
+        <section class="txf-card txf-device"><header class="txf-card__head">$mark<div class="txf-row__main"><h2 class="txf-card__title">${d.name}</h2><span class="txf-note">${d.kind}</span></div></header><div class="txf-actions">$state$place</div>$go</section>
+        """
+}

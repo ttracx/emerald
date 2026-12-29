@@ -1,0 +1,91 @@
+/// The gallery's server. It keeps nothing: the theme lives in a cookie and the rest in the address.
+namespace gallery
+
+priv const PORT: u16 = 8090
+
+priv const HOME: u32 = 1
+priv const CHAT: u32 = 2
+priv const DEVICES: u32 = 3
+priv const ADD: u32 = 4
+priv const FILES: u32 = 5
+priv const SETTINGS: u32 = 6
+
+priv fn show(body: html.Html) -> http.Response { http.Response.html(200, body.clone()).with_header("Cache-Control", "no-store") }
+
+/// Sends the browser to `at` with a fresh GET, so a reload never submits twice.
+priv fn go(at: str) -> http.Response { http.Response.empty(303).with_header("Location", at) }
+
+/// The theme saved in the browser, or the system's.
+priv fn theme_of(req: http.Request) -> txf.Theme {
+    txf.Theme.named(http.Cookie.get(req.header("cookie") ?? "", "theme") ?? "system")
+}
+
+priv fn fields(raw: [u8]) -> Vec<(str, str)> { http.Form.parse(std.text.from_utf8_lossy(raw)) }
+
+priv fn field(pairs: Vec<(str, str)>, name: str) -> str { http.Form.get_cloned(pairs, name) ?? "" }
+
+/// The place an address asks for. Nothing chosen is this device; a name we don't know stays unknown.
+priv fn known_place(name: str) -> str {
+    match name { "" => "local", "local" | "mesh" | "hosted" | "off" => name.clone(), _ => "unknown" }
+}
+
+/// What to show after the composer or the review was submitted. Nothing that leaves the device is
+/// `Sent` unless the reviewed place and text are exactly the ones that arrive.
+pub fn accept(where: str, form: Vec<(str, str)>) -> Outcome {
+    let draft = field(form, "draft").trim().clone()
+    let at = match place(where) { .Known { at } => at.clone(), _ => return .Refused { draft } }
+    if draft == "" { return .Writing }
+    if !at.leaves_device() { return .Sent { draft } }
+    match http.Form.get_view(form, "consent") {
+        .Some(asked) => if asked == request_id(where, draft) { .Sent { draft } } else { .Refused { draft } }
+        .None => .Review { draft }
+    }
+}
+
+/// The gallery's routes.
+pub layer Site: http.App {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        for (path, id) in [("/", HOME), ("/chat", CHAT), ("/devices", DEVICES), ("/devices/add", ADD), ("/files", FILES), ("/settings", SETTINGS)] {
+            b.add(.Get, path, id)?
+            b.add(.Post, path, id + 100)?
+        }
+    }
+    fn handle(mut req: http.Request) -> http.Response {
+        let theme = theme_of(req)
+        let query = fields(req.query())
+        let form = fields(req.body_bytes())
+        let where = known_place(field(query, "at"))
+        match req.route_id {
+            HOME => show(parts(theme))
+            CHAT => show(chat(theme, where, .Writing))
+            DEVICES => show(devices(theme, match field(query, "relay") {
+                "on" => .Applied { on: true }
+                "turning-on" => .Pending { to: true }
+                "turning-off" => .Pending { to: false }
+                _ => .Applied { on: false }
+            }))
+            ADD => show(add_device(theme))
+            FILES => show(files(theme))
+            SETTINGS => show(settings(theme))
+            102 => show(chat(theme, where, accept(where, form)))
+            103 => go(match field(form, "relay") { "on" => "/devices?relay=turning-on", "off" => "/devices?relay=turning-off", _ => "/devices" })
+            101 => go("/")
+            104 => go("/devices/add")
+            105 => go("/files")
+            106 => {
+                let chosen = txf.Theme.named(field(form, "theme")).attr() ?? "system"
+                let cookie = http.Cookie.format("theme", chosen, http.CookieOptions { secure: false }) ?? ""
+                go("/settings").with_header("Set-Cookie", cookie)
+            }
+            _ => http.Response.status(req.match_status)
+        }
+    }
+}
+
+/// Serves this machine only.
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, Site } {
+        std.sys.Stdio.eprintln("TXF Emerald gallery on http://127.0.0.1:$PORT")
+        http.serve(PORT)?
+    }
+}

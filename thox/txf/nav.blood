@@ -1,0 +1,181 @@
+/// Moving around, and the review before anything leaves the device.
+namespace txf
+
+/// A place in the app.
+pub struct Destination { pub label: str, pub icon: Icon, pub to: html.Url, pub here: bool = false }
+
+/// The most destinations the phone dock has room for.
+pub const DOCK_LIMIT: u64 = 5
+
+/// The side menu: the brand, one main action under it, up to [[DOCK_LIMIT]] destinations, and
+/// Settings pinned at the foot. It is a column at 1024 px, a rail at 640 px and a dock below that.
+pub struct Menu {
+    pub product: str,
+    pub destinations: Vec<Destination>,
+    pub settings: Destination,
+    pub add: Option<Button> = .None,
+}
+
+priv fn destination(d: Destination) -> html.Html {
+    let a = html.Attrs.new().class("txf-nav__item").url("href", d.to)
+        .set_if_some("aria-current", if d.here { .Some("page") } else { .None })
+    let mark = icon(d.icon)
+    html"<a $a>$mark<span>${d.label}</span></a>"
+}
+
+pub fn menu(m: Menu) -> html.Html {
+    let items = html.each(m.destinations, { d => html"<li>${destination(d)}</li>" })
+    let add = match m.add { .Some(b) => button(b), .None => html.Html.empty() }
+    let settings = destination(m.settings)
+    let count = std.text.show(m.destinations.len())
+    html"""
+        <nav class="txf-nav" aria-label="Main" data-destinations="$count"><p class="txf-nav__brand">${brand_mark()}<span>${m.product}</span></p><div class="txf-nav__add">$add</div><ul>$items</ul><div class="txf-nav__foot">$settings</div></nav>
+        """
+}
+
+/// A step on the way to this page. The last one is the page itself.
+pub struct Crumb { pub label: str, pub to: Option<html.Url> = .None }
+
+pub fn breadcrumb(crumbs: Vec<Crumb>) -> html.Html {
+    let items = html.each(crumbs, { c => match c.to {
+        .Some(to) => html"""
+            <li><a href="$to">${c.label}</a></li>
+            """
+        .None => html"""
+            <li aria-current="page">${c.label}</li>
+            """
+    } })
+    html"""
+        <nav class="txf-crumbs" aria-label="Path"><ol>$items</ol></nav>
+        """
+}
+
+/// Numbered steps, with `current` counted from 0.
+pub fn steps(labels: Vec<str>, current: u64) -> html.Html {
+    let items = html.each_indexed(labels, { label, i =>
+        let a = html.Attrs.new().class_if("txf-steps__done", i < current)
+            .set_if_some("aria-current", if i == current { .Some("step") } else { .None })
+        let number: html.Html = if i < current { icon(.Check) } else { html"${i + 1}" }
+        html"""
+            <li $a><span class="txf-steps__number">$number</span><span>$label</span></li>
+            """
+    })
+    html"""
+        <ol class="txf-steps">$items</ol>
+        """
+}
+
+/// A dialog that [[Act.Open]] shows. Focus stays inside, and Escape closes it.
+pub fn dialog(id: str, title: str, body: html.Html, buttons: Vec<Button>) -> html.Html {
+    let foot = actions(buttons)
+    html"""
+        <dialog class="txf-dialog" id="$id" aria-labelledby="$id-title"><form method="post"><h2 id="$id-title">$title</h2>$body$foot</form></dialog>
+        """
+}
+
+/// Everything a person must see before data leaves the device. No field has a default but `carry`.
+pub struct Consent {
+    pub id: str,
+    pub to: Locality,
+    /// The exact things that will be sent.
+    pub data: str,
+    pub purpose: str,
+    /// How long the permission lasts, such as `This request only`.
+    pub scope: str,
+    /// Identifies the reviewed request. The server must check it again before sending.
+    pub request: str,
+    /// The path that receives the answer.
+    pub action: html.Url,
+    /// Hidden fields sent with the answer.
+    pub carry: Vec<(str, str)> = [],
+}
+
+/// The review as a dialog, for data known when the page is made, such as a file to share. Cancel
+/// comes first and takes focus; the confirm button names the place. Showing it grants nothing:
+/// the server has to match `request` to what it is about to send.
+pub fn consent(c: Consent) -> html.Html {
+    let (title, body, confirm) = review(c)
+    html"""
+        <dialog class="txf-dialog txf-dialog--${slug(c.to.label())}" id="${c.id}" aria-labelledby="${c.id}-title"><form method="post" action="${c.action}"><h2 id="${c.id}-title">$title</h2>$body<div class="txf-actions"><button type="button" class="txf-button txf-button--secondary" commandfor="${c.id}" command="close" autofocus><span>Cancel</span></button>$confirm</div></form></dialog>
+        """
+}
+
+/// The review as part of the page, for data that was only just typed: the server answers the
+/// composer with this, so the text shown is the text it received. Cancel goes to `back`.
+pub fn consent_panel(c: Consent, back: html.Url) -> html.Html {
+    let (title, body, confirm) = review(c)
+    html"""
+        <section class="txf-review txf-dialog--${slug(c.to.label())}" id="${c.id}" aria-labelledby="${c.id}-title"><form method="post" action="${c.action}"><h2 id="${c.id}-title">$title</h2>$body<div class="txf-actions"><a class="txf-button txf-button--secondary" href="$back" autofocus><span>Cancel</span></a>$confirm</div></form></section>
+        """
+}
+
+priv fn review(c: Consent) -> (str, html.Html, html.Html) {
+    let place = route_chip(.Known { at: c.to.clone() })
+    let what = facts([
+        Fact { name: "What is sent", value: .Some(c.data.clone()) }
+        Fact { name: "Why", value: .Some(c.purpose.clone()) }
+        Fact { name: "How long", value: .Some(c.scope.clone()) }
+    ])
+    let hidden = html.each(c.carry, { pair =>
+        let a = html.Attrs.new().set("name", pair.0).set("value", pair.1)
+        html"""
+            <input type="hidden" $a>
+            """
+    })
+    let confirm = button(Button {
+        label: "Send to ${c.to.name()}", does: .Submit { name: "consent", value: c.request.clone() }, emphasis: .Primary,
+    })
+    ("Send to ${c.to.name()}?", html.Html.concat([place, what, hidden]), confirm)
+}
+
+/// The message box. `route` decides what the button does. It submits `send=now` when the work stays
+/// local and `send=review` when it leaves the device; answer that with a [[consent_panel]]. It is
+/// blocked, with the reason, when the place is unknown.
+pub struct Composer {
+    pub action: html.Url,
+    pub route: Route,
+    pub draft: str = "",
+    pub placeholder: str = "Write a message",
+}
+
+pub fn composer(c: Composer) -> html.Html {
+    let place = route_chip(c.route)
+    let send = match c.route {
+        .Known { at } => if at.leaves_device() {
+            Button { label: "Review and send", does: .Submit { name: "send", value: "review" }, emphasis: .Primary, icon: .Some(.Shield) }
+        } else {
+            Button { label: "Send", does: .Submit { name: "send", value: "now" }, emphasis: .Primary, icon: .Some(.Send) }
+        }
+        _ => Button {
+            label: "Send", does: .Submit { name: "send", value: "" }, emphasis: .Primary, icon: .Some(.Send)
+            access: .Blocked { reason: c.route.blocker() ?? "This can't be sent now." }
+        }
+    }
+    let go = button(send)
+    html"""
+        <form class="txf-composer" method="post" action="${c.action}"><label class="txf-hidden" for="txf-draft">Message</label><textarea id="txf-draft" class="txf-input" name="draft" rows="3" required placeholder="${c.placeholder}">${c.draft}</textarea><div class="txf-actions">$place$go</div></form>
+        """
+}
+
+/// One thing to do on the settings screen.
+pub struct SettingRow { pub label: str, pub detail: str, pub act: Button }
+/// Rows under one heading.
+pub struct SettingGroup { pub title: str, pub rows: Vec<SettingRow> }
+
+/// The settings screen: groups of single actions. Leave out rows that don't apply.
+pub fn settings(groups: Vec<SettingGroup>) -> html.Html {
+    let all = html.each(groups, { g =>
+        let rows = html.each(g.rows, { r =>
+            let act = button(r.act)
+            html"""
+                <li><div class="txf-row__main"><span>${r.label}</span><span class="txf-note">${r.detail}</span></div>$act</li>
+                """
+        })
+        card(g.title, html"""
+            <ul class="txf-rows">$rows</ul>
+            """)
+    })
+    html"""
+        <div class="txf-stack">$all</div>
+        """
+}
