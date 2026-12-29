@@ -10,7 +10,7 @@ struct State { theme: ui.tokens.Theme = .Dark }
 fn draw(s: State, mut v: ui.View<Msg>) {
     let mode = s.theme
     let token_mode = if mode is .Dark { ui.tokens.txf.Mode.Dark } else { ui.tokens.txf.Mode.Light }
-    let canvas = ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Canvas, token_mode))
+    let canvas = ui.Color.from_rgb(ui.tokens.txf.surface(ui.tokens.txf.Surface.Canvas, token_mode), 1.0)
     let root = v.style(ui.Style { bg: .Some(canvas), pad: ui.Insets.all(24.0) })
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.col("intro", ui.Box { h: .Hug, gap: 4.0 }) { mut v =>
