@@ -1,6 +1,6 @@
 # Agent handoff: Emerald
 
-Last verified: 2026-12-28 by Claude
+Last verified: 2026-12-29 by Claude
 Policy: THOX-REPO-001 v1.0
 
 ## Status
@@ -12,6 +12,8 @@ Policy: THOX-REPO-001 v1.0
 - Done: 0.1.0 developer release, tag `emerald-v0.1.0`, programs for Linux x86-64 and Apple silicon Macs, announced at https://thox.ai/news/emerald
 - In progress: nothing
 - Done: first real port, one part of a private THOX app, proven beside its original and not in use
+- Done: second real port, the theme generator of ThoxCode (private), proven byte for byte beside its Rust original on Linux x86-64 and not in use. It lives in that repository, not here
+- Done: `emerald plant`, which plants listed bugs in copies of a package and reports each one a check lets through. On `main` under 0.1.0; no release holds it yet
 - Next: the first item in `docs/emerald/QUEUE.md`
 
 ## Key files
@@ -20,6 +22,7 @@ Policy: THOX-REPO-001 v1.0
 |---|---|
 | `apps/emerald/main.blood` | Verb dispatch and the hand-over to the engine |
 | `apps/emerald/convert.blood` | Dependency map and port plan |
+| `apps/emerald/plant.blood` | `emerald plant`: the list of bugs, the copies, the verdicts |
 | `apps/emerald/templates.blood` | What `emerald new` writes |
 | `apps/emerald/emerald_tests.blood` | Tests for all of it |
 | `thox/txf/README.md` | Components, how they differ from TXF 5.1, what the app must still do |
@@ -69,6 +72,7 @@ Policy: THOX-REPO-001 v1.0
 - THOX's internal Quiet Precision review files are not in this public repository. Do not add them without the owner's word
 - TXF Emerald is untested in Safari, Firefox and with a screen reader
 - The release has no Linux arm64 or Windows programs; only the two tested platforms are included
+- `emerald plant` has run on Linux only, and release 0.1.0 does not hold it. Build `emerald` from `main` to use it
 - Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
 - The Mac programs are not signed or notarised
 - `docs/assets/ui.png` still shows the red UI. A new capture needs a Mac or a Linux desktop with Vulkan
@@ -95,7 +99,8 @@ An assignment is a request, not proof that anyone ran it.
 
 | Command | Result |
 |---|---|
-| `blood test apps/emerald/` | 9 passed, 0 failed, 0 refused |
+| `blood test apps/emerald/` | 19 passed, 0 failed, 0 refused |
+| `emerald plant` on ThoxCode's theme port, 17 listed bugs | `planted=17 caught=17 missed=0` |
 | `blood test thox/agent/` | 20 passed, 0 failed, 0 refused |
 | `blood test thox/txf/ thox/gallery/` | 23 passed, 0 failed, 0 refused |
 | `emerald new` with each template, then `check`, `lint`, `test` | All five pass |

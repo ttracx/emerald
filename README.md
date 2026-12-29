@@ -68,6 +68,7 @@ Any other agent can read [`plugins/emerald-engineering/skills/emerald/SKILL.md`]
 | `emerald new PATH --template cli\|api\|web\|txf\|lib` | Creates a project with passing tests and a starter handoff |
 | `emerald convert SRC --out DIR` | Inventories an app, maps its dependencies and writes a port plan. It does not translate code |
 | `emerald handoff [DIR]` | Exits 0 when `.agents/HANDOFF.md` is ready for the next agent |
+| `emerald plant BUGS --in DIR --run COMMAND` | Plants each listed bug in a copy of `DIR` and exits 0 only if `COMMAND` fails on every one |
 | `emerald agent [FOLDER]` | Opens [Emerald Agent](#emerald-agent), once it is built |
 | `emerald doctor` | Checks the engine, Clang, Git and `wasm-ld` |
 | `emerald check`, `test`, `run`, `build`, `pkg`, `guide`... | Runs the same verb in the `blood` compiler |

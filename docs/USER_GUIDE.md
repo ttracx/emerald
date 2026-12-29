@@ -55,6 +55,32 @@ Each dependency gets a destination:
 
 `convert` reads `package.json`, `requirements.txt`, `pyproject.toml`, `Cargo.toml` and `go.mod`. It skips hidden folders, dependency and build folders, links, and files over 4 MiB. Files it could not read are listed in the plan.
 
+## Test the comparison of a port
+
+A port is proven by comparing it with its original. `emerald plant` tests that comparison: it puts one bug at a time into a copy of the package, runs your check there, and reports each bug the check let through.
+
+```sh
+emerald plant bugs.txt --in my-port --run 'sh compare.sh'
+```
+
+`bugs.txt` lists one bug per line as `name|file|old|new`:
+
+```text
+# name|file|old|new
+a limit off by one|src/limits.blood|max = 100|max = 101
+a line removed|src/main.blood|    check(input)?\n|
+```
+
+- `file` is a path inside the package. `old` must be in it exactly once, so that the bug lands on one known line.
+- In a field, `\|` is a bar, `\n` a line break and `\\` a backslash. Lines that start with `#` are skipped.
+- `COMMAND` is run by the shell inside each copy, so it can build the copy and compare it with the original. Exit code 0 means it saw nothing wrong.
+
+Each bug prints `caught` or `MISSED`, then one line such as `planted=17 caught=17 missed=0`. The exit code is 0 when every bug was caught, 1 when one was missed, a bug no longer fits the source or the check fails on an unchanged copy, and 2 when the request is wrong.
+
+The package is never changed. The copies are made in the system's temporary folder, without `.git`, and removed afterwards; `--keep` leaves them for a look. A `MISSED` line is a missing case in the comparison, or a change that makes no difference to any output. Say which.
+
+It runs every bug with the same command, one after another, and it has been run on Linux only.
+
 ## Check a handoff
 
 ```sh

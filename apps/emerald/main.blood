@@ -10,6 +10,7 @@ Emerald verbs:
   new PATH [--template cli|api|web|txf|lib]   create a project with tests and an agent handoff
   convert SRC [--out DIR] [--name NAME]   inventory an existing app and plan its port
   handoff [DIR] [--write]                 check .agents/HANDOFF.md, or write a starter one
+  plant BUGS --in DIR --run COMMAND       plant listed bugs in copies of DIR; COMMAND must fail on each
   agent [FOLDER] ...                      work with the coding agent, if emerald-agent is installed
   doctor                                  check the tools Emerald needs
   version                                 print Emerald and engine versions
@@ -75,6 +76,7 @@ pub fn run_own(verb: str, args: [str]) -> Option<u8> needs { std.sys.Env, std.sy
         "new" => .Some(cmd_new(args)?)
         "convert" => .Some(cmd_convert(args)?)
         "handoff" => .Some(cmd_handoff(args)?)
+        "plant" => .Some(cmd_plant(args)?)
         "doctor" => .Some(cmd_doctor()?)
         "version" | "--version" | "-V" => .Some(cmd_version()?)
         "" | "help" | "--help" | "-h" => { std.sys.Stdio.write_out(USAGE)?; .Some(0) }

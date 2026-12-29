@@ -33,6 +33,10 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | Engine built from this source with `--dev` | Builds in about 3 minutes and prints the green accent |
 | `claude plugin validate` on the plugin and marketplace, then an install into an empty profile | Pass; six skills and three agents listed |
 | `blood-dev kaizen --strict`, the repository hygiene gate | Pass |
+| `blood test apps/emerald/` with `emerald plant`, 2026-12-29, Linux x86-64 | 19 passed, 0 failed, 0 refused. Ten are new: the list format, a bug that fits zero or two places, the copy, the scratch folder, and the verb from end to end on an in-memory file system with scripted checks |
+| `emerald plant` on a real port: ThoxCode's theme generator, 17 listed bugs, the check being its comparison with the Rust original | `planted=17 caught=17 missed=0`, exit 0, 13 seconds |
+| The same with a bug no output can show (the older WCAG luminance threshold) | That line prints `MISSED`, the summary says `missed=1`, exit 1 |
+| `emerald plant` with a bug that fits nowhere, with a check that always fails, and with no arguments | Refused with exit 1, 1 and 2, each naming the cause. No scratch folder left behind |
 
 `pkg/ui` and `apps/bterm` together: 47 of 2,278 tests fail here, and the same 47 fail on unmodified Blood at `40b15fc`. All 47 are checks of the C window hosts for Linux, Windows and Android.
 
@@ -50,7 +54,10 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | TXF Emerald with a screen reader | None here. Labels and roles are in the markup; how they sound is unknown |
 | TXF Emerald with real devices or services | The gallery uses sample data and sends nothing |
 | Linux arm64, Windows | No machine here |
+| `emerald plant` on macOS or Windows | Run on Linux only. It starts the check through the shell, which on Windows is `cmd.exe`; nothing there has been tried |
+| `emerald plant` on a large package or with a slow check | The one real run copied a package of 14 files 18 times. It runs the bugs one after another |
 | Native TXF components with a keyboard, a screen reader or reduced motion | Only still pictures were checked |
+| A second port proven with this repository's tools | ThoxCode's theme generator, about 1,500 lines of Rust, was ported in its own private repository: three output files the same byte for byte, 20 tests, the comparison tested with `emerald plant`. Linux x86-64 only, and not in use there |
 | A real app converted from start to finish | One part of a large app was ported, a document-search store of about 900 lines of Rust. It gave the same answers on 3,646 requests, but isn't in use |
 | The skills with an agent other than their author | Not run |
 | The recoloured UI on screen | No GPU desktop here. Contrast is covered by tests; appearance is not |

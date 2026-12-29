@@ -140,3 +140,172 @@ test "every package a route names exists in this repository's catalog" {
         for name in r.names { assert seen.insert(name.clone()) }
     }
 }
+
+test "a list of bugs is read field by field, with bars and line breaks written as escapes" {
+    let bugs = parse_bugs("# planted bugs\n\na colour changed|tokens.blood|\"#05A451\"|\"#05A452\"\na bar dropped|json.blood|a \\| b\\nc|a b\\\\c\n")?
+    assert bugs.len() == 2
+    assert bugs[0] == Bug { name: "a colour changed", file: "tokens.blood", old: "\"#05A451\"", new: "\"#05A452\"" }
+    assert bugs[1].old == "a | b\nc" && bugs[1].new == "a b\\c"
+    let removed = parse_bugs("a line removed|main.blood|    check()\\n|\n")?
+    assert removed[0].new == ""
+}
+
+test "a list that could not be planted as written is refused with its line number" {
+    let short = try parse_bugs("only|three|fields\n")
+    assert short is .Err(.Usage { message }) && message.contains("line 1") && message.contains("3 fields")
+    let same = try parse_bugs("# first\nnothing changes|a.blood|x|x\n")
+    assert same is .Err(.Usage { message }) && message.contains("line 2") && message.contains("changes nothing")
+    let unnamed = try parse_bugs("|a.blood|x|y\n")
+    assert unnamed is .Err(.Usage { message }) && message.contains("needs a name")
+    let escape = try parse_bugs("odd escape|a.blood|x\\t|y\n")
+    assert escape is .Err(.Usage { message }) && message.contains("after a backslash")
+    let lone = try parse_bugs("lone|a.blood|x|y\\")
+    assert lone is .Err(.Usage { message }) && message.contains("lone backslash")
+    let empty = try parse_bugs("# nothing here\n\n")
+    assert empty is .Err(.Usage { message }) && message.contains("no bugs")
+}
+
+test "a bug is planted only where its text stands exactly once" {
+    let bug = Bug { name: "off by one", file: "a.blood", old: "i < n", new: "i <= n" }
+    assert plant_in("while i < n { i += 1 }", bug)? == "while i <= n { i += 1 }"
+    let twice = try plant_in("i < n && i < n", bug)
+    assert twice is .Err(.Failed { message }) && message.contains("2 times") && message.contains("off by one")
+    let never = try plant_in("while j < n {}", bug)
+    assert never is .Err(.Failed { message }) && message.contains("0 times")
+}
+
+test "a copy holds every file and folder but .git, and leaves the package as it was" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w/pkg/src/deep")?
+        std.sys.Fs.make_dir_all("/w/pkg/.git")?
+        std.sys.write_text("/w/pkg/package.blood", "name: \"demo\"")?
+        std.sys.write_text("/w/pkg/src/deep/a.blood", "a")?
+        std.sys.write_text("/w/pkg/.git/HEAD", "ref")?
+        copy_tree("/w/pkg", "/w/copy")?
+        assert std.sys.Fs.read_text("/w/copy/package.blood")? == "name: \"demo\""
+        assert std.sys.Fs.read_text("/w/copy/src/deep/a.blood")? == "a"
+        assert !std.sys.Fs.exists("/w/copy/.git")?
+        std.sys.write_text("/w/copy/src/deep/a.blood", "changed")?
+        assert std.sys.Fs.read_text("/w/pkg/src/deep/a.blood")? == "a"
+    }
+}
+
+test "each run gets a scratch folder of its own" {
+    provide { std.sys.MemFs } {
+        let first = fresh_scratch("/tmp")?
+        let second = fresh_scratch("/tmp")?
+        assert first == "/tmp/emerald-plant-0" && second == "/tmp/emerald-plant-1"
+        assert std.sys.Fs.exists(first)? && std.sys.Fs.exists(second)?
+    }
+}
+
+test "the closing line counts what the check let through" {
+    let results: Vec<Planted> = [Planted { name: "a", caught: true }, Planted { name: "b", caught: false }, Planted { name: "c", caught: true }]
+    assert plant_summary(results) == "planted=3 caught=2 missed=1\n"
+}
+
+/// A check that fails only in the copy that holds the first bug.
+priv layer CatchesFirst: std.sys.Process {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        if std.text.ends_with(cmd.cwd, "bug-1") {
+            std.sys.Output { status: std.sys.Exit.Code { code: 1 }, stdout: "", stderr: "" }
+        } else {
+            std.sys.Output { status: std.sys.Exit.Code { code: 0 }, stdout: "", stderr: "" }
+        }
+    }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.NotFound, "") }
+    fn pid() -> u32 { 1 }
+    fn kill(pid: u64, sig: i32) fails { std.os.Errno } {
+        let _ = pid
+        let _ = sig
+        fail std.os.Errno { code: std.os.ESRCH }
+    }
+    fn ignore_sigpipe() { () }
+    fn exit(code: u8) { let _ = code }
+}
+
+/// A check that fails everywhere, the unchanged copy included.
+priv layer AlwaysFails: std.sys.Process {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        let _ = cmd
+        std.sys.Output { status: std.sys.Exit.Code { code: 1 }, stdout: "", stderr: "" }
+    }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.NotFound, "") }
+    fn pid() -> u32 { 1 }
+    fn kill(pid: u64, sig: i32) fails { std.os.Errno } {
+        let _ = pid
+        let _ = sig
+        fail std.os.Errno { code: std.os.ESRCH }
+    }
+    fn ignore_sigpipe() { () }
+    fn exit(code: u8) { let _ = code }
+}
+
+/// What `cmd_plant` refused `args` with, or its exit code when it ran.
+priv fn plant_answer(args: [str]) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    try {
+        "exit ${cmd_plant(args)?}"
+    } catch {
+        Fault.Usage { message } => "usage: $message"
+        Fault.Failed { message } => "failed: $message"
+        std.sys.IoError { kind, path } => "io: $path: $kind"
+    }
+}
+
+priv const TWO_BUGS: str = "limit raised|a.blood|limit = 10|limit = 11\nstep doubled|a.blood|step = 1|step = 2\n"
+priv const PACKAGE_FILE: str = "let limit = 10\nlet step = 1\n"
+
+test "plant names the bug the check caught and the one it let through, and exits 1" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Empty, CatchesFirst } {
+        std.sys.Fs.make_dir_all("/w/pkg")?
+        std.sys.write_text("/w/pkg/a.blood", PACKAGE_FILE)?
+        std.sys.write_text("/w/bugs.txt", TWO_BUGS)?
+        assert cmd_plant(["/w/bugs.txt", "--in", "/w/pkg", "--run", "sh check.sh"])? == 1
+        assert std.sys.Stdio.Capture.stdout_text()? == "  caught  limit raised\n  MISSED  step doubled\nplanted=2 caught=1 missed=1\n"
+        assert std.sys.Fs.read_text("/w/pkg/a.blood")? == PACKAGE_FILE
+        assert !std.sys.Fs.exists("/tmp/emerald-plant-0")?
+    }
+}
+
+test "plant exits 0 only when every bug is caught, and keeps its copies when asked" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Empty, CatchesFirst } {
+        std.sys.Fs.make_dir_all("/w/pkg")?
+        std.sys.write_text("/w/pkg/a.blood", PACKAGE_FILE)?
+        std.sys.write_text("/w/bugs.txt", "limit raised|a.blood|limit = 10|limit = 11\n")?
+        assert cmd_plant(["/w/bugs.txt", "--in", "/w/pkg", "--run", "sh check.sh", "--keep"])? == 0
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("planted=1 caught=1 missed=0")
+        assert std.sys.Fs.read_text("/tmp/emerald-plant-0/unchanged/a.blood")? == PACKAGE_FILE
+    }
+}
+
+test "plant refuses a check that fails before any bug is planted" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Empty, AlwaysFails } {
+        std.sys.Fs.make_dir_all("/w/pkg")?
+        std.sys.write_text("/w/pkg/a.blood", PACKAGE_FILE)?
+        std.sys.write_text("/w/bugs.txt", TWO_BUGS)?
+        let broken = plant_answer(["/w/bugs.txt", "--in", "/w/pkg", "--run", "sh check.sh"])
+        assert broken.starts_with("failed: ") && broken.contains("fails on an unchanged copy")
+        assert !std.sys.Fs.exists("/tmp/emerald-plant-0")?
+    }
+}
+
+test "plant refuses a request it cannot act on" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Env.Empty, CatchesFirst } {
+        std.sys.Fs.make_dir_all("/w/pkg")?
+        std.sys.write_text("/w/pkg/a.blood", PACKAGE_FILE)?
+        std.sys.write_text("/w/bugs.txt", TWO_BUGS)?
+        let no_dir = plant_answer(["/w/bugs.txt", "--run", "true"])
+        assert no_dir.starts_with("usage: ") && no_dir.contains("--in DIR")
+        let no_check = plant_answer(["/w/bugs.txt", "--in", "/w/pkg"])
+        assert no_check.starts_with("usage: ") && no_check.contains("--run COMMAND")
+        let no_package = plant_answer(["/w/bugs.txt", "--in", "/w/nowhere", "--run", "true"])
+        assert no_package.starts_with("failed: ") && no_package.contains("/w/nowhere is not a directory")
+        std.sys.write_text("/w/wrong.txt", "not there|b.blood|x|y\n")?
+        let no_file = plant_answer(["/w/wrong.txt", "--in", "/w/pkg", "--run", "true"])
+        assert no_file.starts_with("failed: ") && no_file.contains("b.blood is not in")
+        std.sys.write_text("/w/twice.txt", "ambiguous|a.blood|let|var\n")?
+        let twice = plant_answer(["/w/twice.txt", "--in", "/w/pkg", "--run", "true"])
+        assert twice.starts_with("failed: ") && twice.contains("2 times")
+        assert !std.sys.Fs.exists("/tmp/emerald-plant-0")?
+    }
+}

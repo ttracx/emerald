@@ -8,6 +8,9 @@ In order. Start at the top.
 4. Run the quick start on Linux arm64, then add that platform to a release.
 5. Check the native TXF components with VoiceOver and with reduced motion on.
 6. Teach `convert` to read `Package.swift`, `Gemfile`, `pom.xml` and Poetry tables.
-7. Add a `desktop` template on `pkg/ui`, built and photographed on a real desktop.
-8. Replace `docs/assets/ui.png` with a green capture.
-9. Decide whether THOX.ai hosts its own engine builds, so error output is green for everyone.
+7. Run `emerald plant` and the quick start on a Mac, then cut release 0.2.0 with programs for both platforms. `plant` is on `main` under 0.1.0 until then.
+8. Let `convert` plan one part of an app: a folder inside it, with the manifests found above that folder. Both real ports were one part, and both plans listed the whole app.
+9. After a third port that writes JSON, decide whether a writer with serde_json's form belongs in `thox/`. Two ports have written their own.
+10. Add a `desktop` template on `pkg/ui`, built and photographed on a real desktop.
+11. Replace `docs/assets/ui.png` with a green capture.
+12. Decide whether THOX.ai hosts its own engine builds, so error output is green for everyone.
