@@ -63,5 +63,3 @@ pub fn on_brand(mode: Mode) -> u32 {
         Mode.Light => 0xffffffu32
     }
 }
-
-pub fn color(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
