@@ -968,7 +968,7 @@ test "ui.Theme.dark and light expose distinct 7-slot palettes with Eq, Show, and
     assert light.text != light.muted && light.muted != light.subtle && light.accent != light.text
     assert dark.bg == ui.Color.from_rgb(0x111113u32, 1.0)
     assert light.bg == ui.Color.from_rgb(0xffffffu32, 1.0)
-    assert dark.accent == ui.Color.from_rgb(0xdc2626u32, 1.0)
+    assert dark.accent == ui.Color.from_rgb(0x05a451u32, 1.0)
 
     let rendered = ""
     std.Show.show(dark, mut rendered)

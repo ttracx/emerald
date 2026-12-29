@@ -1,90 +1,90 @@
 ---
 name: emerald-team-handoff
-description: Plan, delegate, coordinate, review, and hand off multi-agent engineering work in THOX Emerald with clear ownership and evidence.
+description: Pass Emerald work between agents or people, or pick it up. Use when starting on an Emerald repository someone else worked on, when stopping with work left, when splitting a build or port across several agents, or when a handoff needs checking.
 ---
 
-# Emerald agent-team handoff
+# Hand off Emerald work
 
-The lead agent remains accountable for the integrated result. Delegation does not transfer product authority or remove the need for independent review.
+The next agent has the repository and nothing else: no chat, no memory of what you tried. `.agents/HANDOFF.md` has to be enough.
 
-## Team roles
+## Pick up
 
-| Role | Owns | Must return |
-|---|---|---|
-| Lead / integrator | Scope, architecture, interfaces, integration, final acceptance | Integrated plan, decisions, evidence, handoff |
-| Discovery / systems architect | Existing-system inventory and architecture | Facts, diagrams, risks, decision record |
-| Application engineer | Assigned implementation slice | Commits, changed files, tests, known gaps |
-| UI / TXF engineer | User experience, accessibility, brand implementation | Screens, token provenance, accessibility results |
-| Quality engineer | Test strategy, automation, regression, parity | Test matrix, commands, raw results, defects |
-| Security reviewer | Threat model, dependencies, auth, data boundaries | Findings by severity, evidence, remediation |
-| Release / operations engineer | Build, packaging, deployment readiness, rollback | Build provenance, runbook, release checklist |
+1. Read `.agents/HANDOFF.md`, then `AGENTS.md`.
+2. Run `emerald doctor` and `emerald handoff`.
+3. Re-run the commands under Evidence before believing them. If a result differs, fix the handoff first.
+4. Take an assignment that names your lane. If none does, take Next, and add your row before you start.
 
-## Delegation protocol
+An assignment is a request. It does not show that anyone did the work.
 
-Every assignment includes objective/user outcome, scope and exclusions, owned paths, dependencies/interfaces, acceptance criteria, required tests, artifacts, branch/worktree, and escalation conditions.
+## Leave
 
-## Concurrency rules
+1. Finish or undo what is half done, then run `emerald check && emerald lint && emerald test`.
+2. Update the file. `emerald handoff --write` starts one if there is none.
+3. Run `emerald handoff` until it prints `ready` and exits 0.
+4. Commit the handoff with the work it describes.
 
-- Parallelize independent discovery, test design, security review, and isolated implementation.
-- Give each code-writing agent a separate branch or worktree.
-- Never let multiple agents edit the same shared files concurrently.
-- Lead owns shared schemas, architecture decisions, integration, and conflict resolution.
-- Agents do not merge, deploy, publish, delete data, rotate secrets, or alter production routing unless explicitly authorized.
-- Review every returned commit and diff. A completion summary without evidence is not proof.
+## What the file holds
 
-## Standard handoff record
+| Section | Write |
+|---|---|
+| `Last verified:` | Date and who, `2026-12-28 by Claude`. Change it only after running the checks |
+| `## Status` | Done, in progress, and one Next that can start immediately |
+| `## Key files` | A table of paths and roles. Each path must exist |
+| `## Conventions` | Test, finish and build commands |
+| `## Blockers and open questions` | What stops progress and who can answer, or `None` |
+| `## Assignments` | One row per lane, all five columns filled |
+| `## Evidence` | Each command and the result it gave |
 
-Use this YAML shape for each delegated assignment:
+`emerald handoff` checks the structure, the paths and leftover `FILL` markers. It can't check whether what you wrote is true.
 
-    handoff_version: 1
-    task_id: "<stable-id>"
-    agent:
-      role: "<role>"
-      owner: "<agent-or-human>"
-    status: "proposed | in_progress | blocked | implemented | tested | reviewed"
-    branch: "<branch-or-worktree>"
-    base_commit: "<sha>"
-    head_commit: "<sha>"
-    scope:
-      included: []
-      excluded: []
-    changes:
-      - path: "<repo-relative-path>"
-        summary: "<change>"
-    decisions:
-      - id: "<ADR-id>"
-        decision: "<decision>"
-        rationale: "<why>"
-    tests:
-      - command: "<exact command>"
-        result: "passed | failed | skipped"
-        evidence: "<log path or artifact>"
-    security:
-      findings: []
-    known_gaps: []
-    blockers: []
-    next_actions:
-      - owner: "<role-or-person>"
-        action: "<specific action>"
-    acceptance:
-      criteria_met: []
-      criteria_unmet: []
+## Split work across a team
 
-Use not_run or unknown when no evidence exists. Never convert a skipped test into a pass.
+One row per lane:
 
-## Integration and review
+| Lane | Task | Inputs | Exit evidence | Stop |
+|---|---|---|---|---|
+| Porter A | Port `src/total.js` | `CONVERSION.md`, `fixtures/total/` | Commit, `emerald test` output | A `review` dependency is needed |
+| Verifier | Compare both versions on every fixture | Porter A's commit | Differences listed, or none | The original will not run |
 
-1. Confirm branch base and scope.
-2. Inspect full diff and check scope boundaries.
-3. Re-run targeted tests in the integrated checkout.
-4. Resolve interface mismatches and duplicate abstractions.
-5. Run complete project finish gates once integration is stable.
-6. Obtain independent security and quality review for material changes.
-7. Update project docs and root handoff.
-8. Report merged, deployed, and accepted as separate states.
+- Give each file to one lane at a time. Two lanes on one file will overwrite each other.
+- Settle shared contracts (`service` definitions, types) in a commit before splitting.
+- Exit evidence is something another agent can re-run or open. "Done" is not evidence.
+- Stop says when to hand the task back instead of guessing.
+- Whoever wrote the code doesn't verify it.
 
-## Durable project handoff
+Roles worth separating on a larger job. One agent can hold several, except that nobody reviews their own work:
 
-Maintain .agents/HANDOFF.md as the authoritative continuation record. It must contain verified architecture, branch and commits, active workstreams/owners/status, decisions, changed paths, exact test evidence, security/privacy findings, limitations, blockers, and prioritized next actions.
+| Role | Returns |
+|---|---|
+| Lead | Scope, shared contracts, integration, the final handoff |
+| Application engineer | Commits, changed files, tests, known gaps |
+| UI and TXF engineer | Screenshots, contrast and keyboard results |
+| Quality engineer | Commands, raw results, defects |
+| Security reviewer | Findings by severity, with evidence |
+| Release engineer | Build steps, checksums, a way back |
 
-Update the handoff after each integrated milestone so another agent can resume without asking the user to repeat context.
+Give each writer its own branch or worktree. The lead reads every returned diff and re-runs its checks; a summary is not proof.
+
+## When agents exchange records instead of a file
+
+For tools that pass assignments between runtimes, use this shape. Write `not_run` or `unknown` where there is no evidence.
+
+```yaml
+handoff_version: 1
+task_id: port-total
+agent: { role: application-engineer, owner: codex }
+status: implemented        # proposed, in_progress, blocked, implemented, tested, reviewed
+branch: port/total
+base_commit: 1a2b3c4
+head_commit: 5d6e7f8
+scope: { included: [src/total.js], excluded: [src/routes] }
+changes: [{ path: total.blood, summary: Port of total.js }]
+tests: [{ command: emerald test, result: passed, evidence: "passed=6 failed=0 refused=0" }]
+known_gaps: []
+blockers: []
+next_actions: [{ owner: verifier, action: Compare both versions on every fixture }]
+```
+
+Keep passwords, tokens, private hostnames and personal data out of the file. It is committed, and often public.
+
+Use the state words from the emerald skill, each with its evidence.

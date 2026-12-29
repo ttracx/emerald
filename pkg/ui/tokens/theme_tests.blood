@@ -160,7 +160,7 @@ test "the 16-colour column never reverses: three ink levels, dim greys and bold 
     for t in 0..2 {
         assert theme(t).ink(ui.tokens.Ink.Text).c16 is ui.tokens.Pen16.Default
         assert theme(t).ink(ui.tokens.Ink.Quiet).c16 is ui.tokens.Pen16.Dim && theme(t).ink(ui.tokens.Ink.Faint).c16 is ui.tokens.Pen16.Dim
-        assert theme(t).ink(ui.tokens.Ink.Accent).c16 is ui.tokens.Pen16.Ansi { n, bold } && n == 1 && !bold
+        assert theme(t).ink(ui.tokens.Ink.Accent).c16 is ui.tokens.Pen16.Ansi { n, bold } && n == 2 && !bold
         assert theme(t).ink(ui.tokens.Ink.Link).c16 is ui.tokens.Pen16.Ansi { n, bold } && n == 4 && !bold
         assert theme(t).ink(ui.tokens.Ink.Ok).c16 is ui.tokens.Pen16.Ansi { n, bold } && n == 2 && bold
         assert theme(t).ink(ui.tokens.Ink.Warn).c16 is ui.tokens.Pen16.Ansi { n, bold } && n == 3 && bold

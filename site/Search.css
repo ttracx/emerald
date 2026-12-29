@@ -78,4 +78,4 @@
   .rd-page .search-replay { position:absolute; right:0; top:0; font-size:.9em }
   .rd-page .search-result { min-height:2.2lh; font-size:.9em }
 }.rd-page .scan-asm { white-space:pre; overflow:auto }
-.rd-page .scan-asm em { margin-left:3ch; color:#ff4258 }
+.rd-page .scan-asm em { margin-left:3ch; color:#37c77a }

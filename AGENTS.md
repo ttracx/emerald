@@ -1,6 +1,8 @@
-# Blood
+# Emerald (THOX.ai fork of Blood)
 
-Self-hosting programming language written in Blood (native host bindings where needed). **Goal:** seconds from edit to complete verdict (types, ownership, reaching tests), through Blood only.
+**Fork work** (`apps/emerald/`, `plugins/`, TXF colours, upstream syncs): start at [.agents/HANDOFF.md](.agents/HANDOFF.md) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The rest is Blood's guide.
+
+Self-hosting programming language written in Blood. **Goal:** seconds from edit to complete verdict (types, ownership, reaching tests), through Blood only.
 
 ## Route
 
@@ -15,24 +17,23 @@ Read [skills/blood/SKILL.md](skills/blood/SKILL.md), [docs/style.md](docs/style.
 - **Profiling & speed:** [docs/guide/perf.md](docs/guide/perf.md)
 - **Releasing:** [docs/releasing.md](docs/releasing.md)
 - **Security:** [.github/SECURITY.md](.github/SECURITY.md)
-- **Open work:** GitHub Issues (`pain`, `debt`)
-- **Doc freshness:** query live symbols/docs via `blood map` / `blood show` (do not copy inventories into markdown); keep `AGENTS.md` <= 8 KiB, zero `file:line` refs or broken paths, and tag slim invariant docs `Status: normative` in lines 1-5.
+- **Doc freshness:** query live symbols/docs via `blood map` / `blood show`; keep `AGENTS.md` <= 8 KiB, zero `file:line` refs or broken paths, and tag slim invariant docs `Status: normative` in lines 1-5.
 - **Package-local guides:** `compiler/llvm/AGENTS.md`, `pkg/ui/AGENTS.md`, `pkg/ui/linux/AGENTS.md`, `pkg/terminal/AGENTS.md`
 
 ## Workflow
 
-Iterate with `blood test` (auto-syncs default branch unless `--read-only-store`; piped output is compact). Run the finish gate once at the end:
+Iterate with `blood test` (auto-syncs default branch unless `--read-only-store`). Run the finish gate once at the end:
 
 ```sh
 blood load --stage-only .                             # once; store is in the user cache (--db / $BLOOD_DB)
 blood test -k 'name' path/to/file_tests.blood         # inner loop; --help / --help-all for all verbs
-blood check compiler/own/ && blood lint compiler/own/ # finish gate (once at end; covers untested code)
+blood check compiler/own/ && blood lint compiler/own/ # finish gate (once)
 blood build --dev blood.drive.main -o /tmp/blood-new  # omit --dev for a release self-build
 ```
 
 Set `BLOOD_STD_STORE=0` (or empty) to disable the sealed `std-store` ([blood-defaults.md](docs/blood-defaults.md)).
 
-**Finish & PR gate:** run `blood check`, `blood lint`, `blood-dev ci ratchet-diff --base REF --ratchet lint --scope std --scope compiler --include-advice`, and `BASE_REF=REF blood-dev kaizen --strict` (plus reaching tests, `blood build` for binaries). Use `blood rewrite` (Linux/macOS) for mechanical sweeps. Tag `pub` breaks with a column-0 `Breaking:` line in the commit and PR body. Wait for review and green CI before merging.
+**Finish & PR gate:** run `blood check`, `blood lint`, `blood-dev ci ratchet-diff --base REF --ratchet lint --scope std --scope compiler --include-advice`, and `BASE_REF=REF blood-dev kaizen --strict` (plus reaching tests, `blood build` for binaries). Use `blood rewrite` (Linux/macOS) for mechanical sweeps. Tag `pub` breaks with a column-0 `Breaking:` line in the commit and PR body.
 
 ## Docs in the code
 

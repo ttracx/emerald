@@ -19,8 +19,8 @@ const INDEX_HTML: str = r###"<!doctype html>
     --border: #272b35;
     --text: #e8eaef;
     --muted: #8b92a2;
-    --accent: #e05252;
-    --accent-hover: #eb6868;
+    --accent: #05a451;
+    --accent-hover: #37c77a;
     --err-bg: #2a1518;
     --err-border: #6c2830;
     --err-text: #f7b2b7;
@@ -120,7 +120,7 @@ const INDEX_HTML: str = r###"<!doctype html>
     border: 0;
     border-radius: 8px;
     background: var(--accent);
-    color: #fff;
+    color: #09090b;
     font: inherit;
     font-weight: 600;
     cursor: pointer;

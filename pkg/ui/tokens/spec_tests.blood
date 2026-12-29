@@ -111,12 +111,12 @@ test "built-in dark and light themes meet AA for primary inks and AA-large for f
         ui.tokens.DARK_INKS[3].rgb,
         ui.tokens.DARK_TONES[1].rgb,
     )
-    assert dark_accent_cr > 5.5 && dark_accent_cr < 5.7
+    assert dark_accent_cr > 8.5 && dark_accent_cr < 8.7
     let light_accent_cr: f32 = ui.tokens.contrast_ratio(
         ui.tokens.LIGHT_INKS[3].rgb,
         ui.tokens.LIGHT_TONES[1].rgb,
     )
-    assert light_accent_cr > 5.1 && light_accent_cr < 5.3
+    assert light_accent_cr > 4.8 && light_accent_cr < 5.0
 }
 
 test "WCAG predicates evaluate in f64 without f32-rounding false passes" {

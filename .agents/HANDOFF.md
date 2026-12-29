@@ -1,87 +1,92 @@
-# Emerald project handoff
+# Agent handoff: Emerald
 
-**Status:** THOX identity, product-experience documentation, and agent-engineering foundation committed on feature branch; PR #2 is draft and unmerged.  
-**Repository:** ttracx/emerald  
-**Default branch:** dev  
-**Working branch:** feat/txf-agent-engineering  
-**Upstream:** anomalyco/blood  
-**Normative experience standard:** THOX TXF 5.1
-**Canonical token-pack metadata:** TXF 5.0, pack 0.2.0
+Last verified: 2026-12-28 by Claude
+Policy: THOX-REPO-001 v1.0
 
-## Purpose
+## Status
 
-Emerald is the THOX-branded evolution of the Blood language fork. It retains the upstream compiler foundation and adds a TXF-native developer experience, application creation/conversion workflows, and a disciplined agent-team operating model.
+- Done: `emerald` 0.1.0 (new, convert, handoff, doctor), TXF colours in the UI kit, terminal tokens and engine output, logo and icons, one plugin with four skills and two agents, docs. The workstreams of PR #2 (brand mapping, product experience, plugin) are merged into this
+- In progress: nothing
+- Next: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with its fixtures
 
-## Verified baseline
+## Key files
 
-- Public repository and fork relationship verified.
-- Repository defaults to dev.
-- Upstream README describes Blood as pre-alpha with breaking changes before 1.0.
-- Upstream AGENTS requires the Blood skill, style guide, and architecture invariants before compiler/language work.
-- Existing CLI and package identity still use blood; Emerald CLI rename is not implemented.
-- Upstream MIT license and notices must be preserved.
-- Current normative experience standard is TXF 5.1 (thox-experience-fabric/standards/txf-5-specification.md, inspected SHA 8e33b6901d00abda91b85ed25c70b5762592651b).
-- Quiet Precision foundation is R02, 1 December 2026 (inspected SHA 6205a357ddee0b76ab9acb976e8f6a1ed549cd6d).
-- Canonical token pack remains metadata-labeled TXF 5.0, pack 0.2.0 (inspected SHA e9fa1158781240a3f2b6ee26d32e266a9992292a); do not confuse token-pack metadata with the normative TXF 5.1 standard.
-- Primary green is #05A451; dark accent/focus is #37C77A; light action is #047C3D.
-- Canonical TXF token source: Thox-ai/thox-nicec0re-txf/design/txf-tokens.json.
-- Canonical brand library: ttracx/thox-brand-design-system.
+| Path | Role |
+|---|---|
+| `apps/emerald/main.blood` | Verb dispatch and the hand-over to the engine |
+| `apps/emerald/convert.blood` | Dependency map and port plan |
+| `apps/emerald/templates.blood` | What `emerald new` writes |
+| `apps/emerald/emerald_tests.blood` | Tests for all of it |
+| `plugins/emerald-engineering/skills/emerald/SKILL.md` | Where an agent starts writing Emerald |
+| `pkg/ui/view.blood` | UI accent, `Theme.dark` and `Theme.light` |
+| `pkg/ui/tokens/theme.blood` | Terminal accent |
+| `compiler/diag/render/human.blood` | Engine output colours |
+| `docs/brand/TXF.md` | Colour and mark rules, with their TXF sources |
+| `docs/PRODUCT_EXPERIENCE.md` | Quiet Precision requirements for anything a person sees |
+| `docs/DEVELOPMENT.md` | Architecture, changed upstream files, sync steps |
+| `docs/emerald/DECISIONS.md` | Why things are the way they are |
+| `docs/emerald/QUEUE.md` | Ordered work after Next |
 
-## Workstream ownership
+## Conventions
 
-| Workstream | Owner | Status | Output |
-|---|---|---|---|
-| Fork identity / TXF mapping | Lead integrator | Implemented in feature branch | THOX README, TXF 5.1 mapping, Emerald product mark |
-| Plugin packaging | Agent tooling engineer | In progress | Claude Code plugin manifest and skills |
-| App creation workflow | Application architect | In progress | emerald-create-app skill |
-| App conversion workflow | Migration architect | In progress | emerald-convert-app skill |
-| Team handoff protocol | Lead / quality engineer | Implemented in feature branch | emerald-team-handoff skill and this file |
-| CLI rename | Compiler/tooling owner | Not started | ADR, implementation, compatibility tests |
-| Full UI rebrand | UI/TXF owner | Not started | TXF tokens and approved assets applied to remaining Emerald-owned UI surfaces |
-| Local toolchain setup | Workstation owner | Blocked | Requires approved workstation access and environment inspection |
+- Naming: `Emerald` in prose, `emerald` for the command. Source files stay `.blood`
+- Commit style: `emerald: what changed`, straight to `dev`, no pull request
+- Checks run locally. Do not add or rely on GitHub Actions
+- Test: `blood test apps/emerald/`
+- Finish: `blood check apps/emerald && blood lint apps/emerald && emerald handoff .`
+- Build: `blood build emerald.main -o "$HOME/.blood/bin/emerald"`
+- For Blood code and the compiler, follow `AGENTS.md`, `skills/blood/SKILL.md`, `docs/style.md` and `docs/invariants.md`
+- One lane per file at a time, each on its own branch or worktree. The lead integrates
+- Never edit upstream files for style. Every changed line is a future merge conflict
 
-## Repository rules
+## Blockers and open questions
 
-- Follow AGENTS.md, skills/blood/SKILL.md, docs/style.md, and docs/invariants.md for Blood code/compiler changes.
-- Do not introduce new shell/Python tooling where the Blood contribution rules prohibit it. Keep CI YAML thin.
-- Do not add duplicate helpers or caches; extend the canonical owner or stop and document the gap.
-- Do not claim production security from the inherited ownership checker, TLS, or cryptography.
-- Keep upstream attribution and third-party notices intact.
-- Use canonical TXF tokens and approved THOX marks.
-- Public publishing and releases remain subject to THOX governance and required approvals.
+- No release exists. It needs binaries for each platform; only Linux x86-64 could be built here
+- macOS, Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
+- `docs/assets/ui.png` still shows the red UI. A new capture needs a Mac or a Linux desktop with Vulkan
+- TXF 5.1 is the standard; its token file still calls itself TXF 5.0, pack 0.2.0. Not a conflict, do not "fix" it
+- Open pull request #1 is ImgBot's image compression. It touches icons this work replaced; close it or let it rebase
+- The Quiet Precision review and first-run study are written from source reading. No participant has been tested
+- The name Emerald has had no trademark check
 
-## Agent operating contract
+## Assignments
 
-Lead/integrator owns scope, shared contracts, integration, and acceptance. Specialists receive isolated worktrees/branches and explicit file ownership. No concurrent edits to shared paths. Every agent returns commit IDs, changed paths, exact commands/results, security findings, known gaps, blockers, and next actions. Full schema is in plugins/emerald-engineering/skills/emerald-team-handoff/SKILL.md.
+An assignment is a request, not proof that anyone ran it.
 
-## Validation status
+| Lane | Task | Inputs | Exit evidence | Stop |
+|---|---|---|---|---|
+| Claude | Port one real app with the `emerald-convert-app` skill | An app Tommy names, `docs/USER_GUIDE.md` | Commit, fixtures matched out of total | A `review` dependency has no answer |
+| Codex | Sync `dev` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
+| Hermes | Run the quick start on macOS | `docs/QUICKSTART.md` | `emerald doctor` output ending in `ready`, macOS version | The installer refuses the checksum |
+| Muse | Draft a short post on what Emerald is | `README.md` | Draft text, not published | A claim the README does not make |
+| DigitalHumans | Check brand green, logo and wording | `docs/assets/emerald-dark.svg`, `docs/previews/web-template.png` | Findings list | A change to THOX.ai marks is needed |
 
-- GitHub repository metadata and existing root files inspected.
-- TXF token values cross-checked against canonical machine-readable source.
-- Plugin manifest and skill workflows authored in the feature branch.
-- Root README, plugin README, roadmap, TXF mapping, lead skill, and this product-experience record updated to THOX TXF 5.1 and Quiet Precision.
-- PR #2 is open as draft, targeting dev; it has not been merged.
-- Compiler installation, plugin runtime loading, CI, and application smoke tests: not run.
-- Workstation policy/setup endpoint was unavailable during this session; no local installation is claimed.
+## Evidence
 
-## Next actions
+| Command | Result |
+|---|---|
+| `blood test apps/emerald/` | 9 passed, 0 failed, 0 refused |
+| `emerald new` with each template, then `check`, `lint`, `test` | All four pass |
+| Quick start step 1 in a clean home folder | `emerald doctor` prints `ready` |
+| `blood build --dev blood.drive.main` | The recoloured engine builds and runs |
 
-1. Review feature branch diff and ensure upstream files were not overwritten accidentally.
-2. Validate the README task-led entry route against the plugin manifest and skill frontmatter.
-3. Validate Claude Code plugin with a compatible runtime.
-3. Add CI checks for plugin manifest and skill frontmatter.
-4. Apply approved THOX identity assets and canonical TXF theme tokens to remaining Emerald-owned assets and site/editor surfaces.
-5. Design CLI rename with explicit compatibility and migration plan.
-6. Set up and verify local compiler/toolchain once workstation access is available.
-7. Keep this handoff updated with exact commits, test evidence, and blockers.
+Full results and what was not tested: `docs/emerald/VALIDATION.md`.
 
-## Quiet Precision Studio review
+## Provenance
 
-- Product experience requirements: docs/PRODUCT_EXPERIENCE.md (AUTHORED software application of transferable Quiet Precision principles; hardware-specific rules excluded).
-- Review: docs/reviews/quiet-precision/decision.md (AUTHORED critique, source inspection only; current TXF 5.1 and R02 Quiet Precision sources pinned).
-- Proposed study: docs/reviews/quiet-precision/first-run-study.md (AUTHORED protocol; no participant evidence).
-- Review focus: first-run entry action, create/convert/resume routing, truthful agent state, blocked-work recovery, and durable ownership.
-- Recommendation: make /emerald the primary task-led entry point; keep Blood as the actual compiler CLI until a tested rename; use neutral TXF surfaces and Emerald green for primary action/selection rather than blanket success.
-- Team assignment state: role briefs are conceptually identified from the Quiet Precision roster; no authenticated dispatch or independent runtime contribution is claimed. Sadie retains integration/decision ownership; Harlan is the proposed integrated experience draft owner; Julian the companion/web lane; Clara the expression lane; Nora independent QA; Samuel documentation only after evidence is reviewed.
-- Verification boundary: source text was inspected on GitHub. No local runtime, visual interface, participant session, or independent QA run occurred. The workstation policy service returned unavailable/429. Do not claim a passing review or user-tested outcome.
-- Next actions: (1) inspect actual Emerald UI surfaces/screenshots; (2) prepare bounded lane briefs and dispatch through verified agent runtimes; (3) run first-use and recovery tasks; (4) revise one small reversible UI/IA slice; (5) independently verify and update this handoff with actual evidence.
+| Recorded by | What | Kept |
+|---|---|---|
+| PR #2 lane, commit `106aeef`, no toolchain available to it | README framing, product experience, brand mapping, roadmap, reviews, plugin 0.1.0 | All of it. Skill names kept; skill text combined in plugin 0.2.0 |
+| Claude lane, tested on Linux x86-64 | `emerald` command, colours, logo, agents, user docs, validation | All of it. A separate `plugins/emerald` was folded in before it was pushed |
+
+Three statements in the PR #2 handoff no longer hold: the `emerald` command now exists, the toolchain runs, and the UI is recoloured. Its `docs/assets/emerald.svg` was removed because it drew the word BLOOD under the title Emerald; the `emerald-dark` and `emerald-light` files replace it.
+
+## Compliance
+
+| Section | State |
+|---|---|
+| Description, README, badges | present |
+| LICENSE, NOTICE.md | present |
+| User guide, quick start, development, screenshots | present |
+| Agent handoff | present |
+| Release | missing |

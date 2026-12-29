@@ -15,8 +15,8 @@ priv fn badge_colors(theme: ui.tokens.Theme, tone: BadgeTone) -> (ui.Color, ui.C
         BadgeTone.Neutral => (t.border, t.muted)
         BadgeTone.Accent => {
             let fg: u32 = match theme {
-                ui.tokens.Theme.Dark => 0xf87171u32
-                ui.tokens.Theme.Light => 0xb91c1cu32
+                ui.tokens.Theme.Dark => 0x37c77au32
+                ui.tokens.Theme.Light => 0x036030u32
             }
             (t.accent.with_alpha(0.14), ui.Color.from_rgb(fg, 1.0))
         }

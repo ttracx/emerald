@@ -2881,13 +2881,13 @@ priv fn emit_find_button<Msg>(
     if active {
         let panel = overlay_panel_fill(state.snap_theme.bg, appearance, 1.0)
         style.bg = .Some(if dark {
-            ui.Color.over_srgb(panel, ui.Color.from_rgb(0xCB4050, 1.0), 0.28)
+            ui.Color.over_srgb(panel, ui.Color.from_rgb(0x05A451, 1.0), 0.28)
         } else {
-            ui.Color.over_srgb(panel, ui.Color.from_rgb(0xC42B3E, 1.0), 0.14)
+            ui.Color.over_srgb(panel, ui.Color.from_rgb(0x047C3D, 1.0), 0.14)
         })
         style.border_w = 0.5
-        style.border = .Some(if dark { ui.Color.from_rgb(0xF0525F, 0.45) } else { ui.Color.from_rgb(0xC41E3A, 0.35) })
-        ink = ui.Color.from_rgb(if dark { 0xE6E7EB } else { 0xC41E3A }, 1.0)
+        style.border = .Some(if dark { ui.Color.from_rgb(0x37C77A, 0.45) } else { ui.Color.from_rgb(0x047C3D, 0.35) })
+        ink = ui.Color.from_rgb(if dark { 0xE6E7EB } else { 0x047C3D }, 1.0)
     } else if disabled {
         ink = ink.with_alpha(0.38)
     } else if state.overlay_hover == .Some(hit) {

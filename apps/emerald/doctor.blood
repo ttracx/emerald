@@ -1,0 +1,74 @@
+/// Finding the engine and the tools native builds call.
+namespace emerald
+
+/// The `blood` binary to run: `$EMERALD_ENGINE`, then `PATH`, then the installer's own location.
+pub fn find_engine() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("EMERALD_ENGINE") is .Some(path) && path != "" { return .Some(path) }
+    if std.sys.which("blood", .BinaryOnly) is .Some(path) { return .Some(path) }
+    let .Some(home) = std.sys.Env.var("HOME") else { return .None }
+    let installed = std.path.join(home, ".blood/bin/blood")
+    if std.sys.Fs.exists(installed) ?? false { .Some(installed) } else { .None }
+}
+
+/// The first line `program --version` prints, or `None` when it does not run cleanly.
+priv fn version_line(program: str) -> Option<str> needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    std.sys.arg(mut cmd, "--version")
+    try {
+        let out = std.sys.Process.run(cmd)?
+        let lines = out.stdout.lines()
+        if lines.len() > 0 { .Some(lines[0].clone()) } else { .None }
+    } catch {
+        std.sys.IoError { .. } | std.sys.Nonzero { .. } => .None
+    }
+}
+
+/// One tool `doctor` looks for.
+priv struct Tool { priv name: str, priv needed: bool, priv why: str }
+
+/// `emerald doctor`: exit `0` when everything required answers, else `1`.
+pub fn cmd_doctor() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let ready = true
+    let report = "emerald $VERSION_TRIPLE\n"
+    let engine = find_engine()
+    let engine_version = match engine { .Some(path) => version_line(path), .None => Option<str>.None }
+    match engine_version {
+        .Some(line) => report.push("  ok       engine    $line\n")
+        .None => {
+            ready = false
+            report.push("  missing  engine    install Blood: see docs/QUICKSTART.md\n")
+        }
+    }
+    let tools: Vec<Tool> = [
+        Tool { name: "clang", needed: true, why: "links native builds (16 or newer)" }
+        Tool { name: "git", needed: true, why: "fetches packages" }
+        Tool { name: "wasm-ld", needed: false, why: "WebAssembly builds only" }
+    ]
+    for t in tools {
+        let found = match std.sys.which(t.name, .BinaryOnly) { .Some(path) => version_line(path), .None => Option<str>.None }
+        let name = pad(t.name, 9)
+        match found {
+            .Some(line) => report.push("  ok       $name $line\n")
+            .None => {
+                if t.needed { ready = false }
+                let state = if t.needed { "missing " } else { "optional" }
+                report.push("  $state $name ${t.why}\n")
+            }
+        }
+    }
+    report.push(if ready { "ready\n" } else { "not ready\n" })
+    std.sys.Stdio.write_out(report)?
+    if ready { 0 } else { 1 }
+}
+
+/// `emerald version`: this build, then the engine it would run.
+pub fn cmd_version() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let engine = match find_engine() { .Some(path) => version_line(path), .None => Option<str>.None }
+    std.sys.Stdio.write_out("emerald $VERSION_TRIPLE (engine: ${engine ?? "not found"})\n")?
+    0
+}
+
+/// `s` followed by spaces up to `width` bytes.
+pub fn pad(s: str, width: u64) -> str {
+    if s.len() >= width { s.clone() } else { "$s${std.text.repeat(" ", width - s.len())}" }
+}

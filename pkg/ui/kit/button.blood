@@ -61,12 +61,20 @@ pub struct ButtonStyle {
     fill: bool = false
 }
 
+/// The label ink TXF pairs with each theme's accent: white on `#05A451` is only 3.3:1.
+priv fn on_accent(theme: ui.tokens.Theme) -> u32 {
+    match theme {
+        ui.tokens.Theme.Dark => 0x09090bu32
+        ui.tokens.Theme.Light => 0xffffffu32
+    }
+}
+
 priv fn button_colors(theme: ui.tokens.Theme, kind: ButtonKind) -> (ui.Color, ui.Color, ui.Color, f32) {
     let t = kit_theme(theme)
     match kind {
         ButtonKind.Primary => (
             t.accent,
-            ui.Color.from_rgb(0xffffffu32, 1.0),
+            ui.Color.from_rgb(on_accent(theme), 1.0),
             ui.Color.clear(),
             0.0,
         )

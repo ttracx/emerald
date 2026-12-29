@@ -1,0 +1,289 @@
+/// The text `emerald new` writes. `@@NAME@@` is the package name.
+namespace emerald
+
+pub const MANIFEST_STD: str = r#"Package {
+    name: "@@NAME@@"
+    version: "0.1.0"
+    entry: "@@NAME@@.main"
+}
+"#
+
+pub const MANIFEST_LIB: str = r#"Package {
+    name: "@@NAME@@"
+    version: "0.1.0"
+}
+"#
+
+pub const MANIFEST_API: str = r#"Package {
+    name: "@@NAME@@"
+    version: "0.1.0"
+    entry: "@@NAME@@.main"
+    deps: [Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}
+"#
+
+pub const MANIFEST_WEB: str = r#"Package {
+    name: "@@NAME@@"
+    version: "0.1.0"
+    entry: "@@NAME@@.main"
+    deps: [
+        Dep { name: "html", source: .Blood, caps: [] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}
+"#
+
+pub const LIB_SOURCE: str = r#"/// What this library is for, in one line.
+namespace @@NAME@@
+
+/// `name` greeted, or everyone when it is blank.
+pub fn greeting(name: str) -> str {
+    let who = name.trim()
+    if who == "" { "hello, everyone" } else { "hello, $who" }
+}
+
+test "a blank name greets everyone" {
+    assert greeting("  ") == "hello, everyone"
+    assert greeting("ada") == "hello, ada"
+}
+"#
+
+pub const CLI_SOURCE: str = r#"/// Command-line entry point.
+namespace @@NAME@@
+
+/// `@@NAME@@ [-n N] NAME...`: greet each name `n` times.
+@derive(cli.Command)
+pub struct Args {
+    @cli.Command(short: "n", help: "How many times to greet", default: "1")
+    count: u64,
+    @cli.Command(positional: true, help: "Who to greet")
+    names: Vec<str>,
+}
+
+/// Greets every name in `a`.
+pub fn greet(a: Args) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for name in a.names {
+        for _ in 0..a.count { std.sys.Stdio.write_out("hello, $name\n")? }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    try {
+        greet(cli.parse<Args>(std.os.args())?)?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        u => cli.report(u),
+    }
+}
+
+test "greets each name as often as asked" {
+    provide { std.sys.Stdio.Capture } {
+        greet(cli.parse<Args>(["-n", "2", "ada"])?)?
+        assert std.sys.Stdio.Capture.stdout_text()? == "hello, ada\nhello, ada\n"
+    }
+}
+"#
+
+pub const API_SOURCE: str = r#"/// A JSON API: the contract, its implementation and the server.
+namespace @@NAME@@
+
+/// What `/api/health` answers.
+@derive(std.Json, Eq, Show)
+pub struct Health { pub status: str, pub service: str }
+
+@derive(std.Json, Eq, Show)
+pub struct Greeting { pub message: str }
+
+/// The contract. `@derive(http.Api)` generates its router and typed client.
+@derive(http.Api)
+pub service Api {
+    @http.get(path: "/api/health")
+    fn health() -> Health
+    @http.get(path: "/api/greet/{name}")
+    fn greet(name: str) -> Greeting
+}
+
+pub layer Api.Live: Api {
+    fn health() -> Health { Health { status: "ok", service: "@@NAME@@" } }
+    fn greet(name: str) -> Greeting { Greeting { message: "hello, $name" } }
+}
+
+/// Serves this machine only; see `emerald show http.ServeOptions` before opening it wider.
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, Api.Live, Api.Http.App } {
+        std.sys.Stdio.eprintln("@@NAME@@ on http://127.0.0.1:8080/api/health")
+        http.serve(8080)?
+    }
+}
+
+test "the generated client reads what the API answers" {
+    provide { Api.Live, Api.Http.App, http.Call.Loopback } {
+        let api = Api.Http.Client { base: "http://local" }
+        assert api.health()?.status == "ok"
+        assert api.greet("ada")?.message == "hello, ada"
+        assert http.call(.Get, "/missing").status == 404
+    }
+}
+"#
+
+pub const WEB_SOURCE: str = r#"/// A page and a JSON API behind one server.
+namespace @@NAME@@
+
+/// What `/api/health` answers.
+@derive(std.Json, Eq, Show)
+pub struct Health { pub status: str, pub service: str }
+
+@derive(std.Json, Eq, Show)
+pub struct Greeting { pub message: str }
+
+/// The JSON API. `@derive(http.Api)` generates its router and typed client.
+@derive(http.Api)
+pub service Api {
+    @http.get(path: "/api/health")
+    fn health() -> Health
+    @http.get(path: "/api/greet/{name}")
+    fn greet(name: str) -> Greeting
+}
+
+pub layer Api.Live: Api {
+    fn health() -> Health { Health { status: "ok", service: "@@NAME@@" } }
+    fn greet(name: str) -> Greeting { Greeting { message: "hello, $name" } }
+}
+
+/// The page's route number, clear of the generated API routes.
+priv const PAGE_ROUTE: u32 = 1_000_000
+
+/// Serves the page at `/` and hands every other request to the API.
+pub layer Site: http.App needs { http.App } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", PAGE_ROUTE)?
+        http.App.routes(mut b)?
+    }
+    fn handle(mut req: http.Request) -> http.Response {
+        if req.route_id == PAGE_ROUTE { return http.Response.html(200, html.Html.raw_trusted(PAGE.clone())) }
+        http.App.handle(mut req)
+    }
+}
+
+/// Serves this machine only; see `emerald show http.ServeOptions` before opening it wider.
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, Api.Live, Api.Http.App, Site } {
+        std.sys.Stdio.eprintln("@@NAME@@ on http://127.0.0.1:8080")
+        http.serve(8080)?
+    }
+}
+
+test "the page and the API answer from one server" {
+    provide { Api.Live, Api.Http.App, Site, http.Call.Loopback } {
+        assert http.call(.Get, "/").status == 200
+        assert http.call(.Get, "/missing").status == 404
+        let api = Api.Http.Client { base: "http://local" }
+        assert api.health()?.status == "ok"
+        assert api.greet("ada")?.message == "hello, ada"
+    }
+}
+"#
+
+pub const PAGE_SOURCE: str = r####"/// The page served at `/`: TXF dark tokens, no external requests.
+namespace @@NAME@@
+
+pub const PAGE: str = r##"<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>@@NAME@@</title>
+<style>
+  :root {
+    --thox-canvas: #09090b; --thox-surface: #18181b; --thox-border: #3f3f46;
+    --thox-fg: #fafafa; --thox-fg-2: #a1a1aa; --thox-danger: #f87171;
+    --thox-primary: #05a451; --thox-on-primary: #09090b; --thox-tint: #37c77a;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+    background: var(--thox-canvas); color: var(--thox-fg); font: 16px/1.5 Inter, system-ui, sans-serif }
+  main { width: 100%; max-width: 440px }
+  h1 { margin: 0 0 4px; font: 700 32px/1.2 Xolonium, Inter, system-ui, sans-serif }
+  p { margin: 0 0 24px; color: var(--thox-fg-2) }
+  label { display: block; margin-bottom: 8px; font-weight: 600 }
+  form { display: flex; gap: 8px; flex-wrap: wrap }
+  input, button { min-height: 44px; border-radius: 8px; font: inherit; padding: 0 16px }
+  input { flex: 1; min-width: 160px; background: var(--thox-surface); color: inherit; border: 1px solid var(--thox-border) }
+  button { border: 0; background: var(--thox-primary); color: var(--thox-on-primary); font-weight: 600; cursor: pointer }
+  button:disabled { opacity: .6; cursor: default }
+  :focus-visible { outline: 2px solid var(--thox-tint); outline-offset: 2px }
+  output { display: block; min-height: 24px; margin-top: 16px; color: var(--thox-tint); overflow-wrap: anywhere }
+  output[data-state=error] { color: var(--thox-danger) }
+  output[data-state=empty] { color: var(--thox-fg-2) }
+</style>
+<main>
+  <h1>@@NAME@@</h1>
+  <p>Served by one Emerald binary.</p>
+  <form>
+    <label for="who" style="width:100%">Who should we greet?</label>
+    <input id="who" autocomplete="off" required>
+    <button>Greet</button>
+  </form>
+  <output data-state="empty" aria-live="polite">The answer from the API shows up here.</output>
+</main>
+<script>
+  const form = document.querySelector("form"), out = document.querySelector("output");
+  const show = (state, text) => { out.dataset.state = state; out.textContent = text; };
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const who = form.querySelector("input").value.trim(), button = form.querySelector("button");
+    if (!who) return show("error", "Type a name first.");
+    button.disabled = true;
+    show("empty", "Asking the API...");
+    try {
+      const res = await fetch("/api/greet/" + encodeURIComponent(who));
+      if (!res.ok) throw new Error("The API answered " + res.status + ".");
+      show("ok", (await res.json()).message);
+    } catch (err) {
+      show("error", err instanceof TypeError ? "The server is not reachable." : err.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</html>
+"##
+"####
+
+pub const README_TEXT: str = r#"# @@NAME@@
+
+An Emerald project (`@@SHAPE@@` template).
+
+```sh
+emerald test
+@@RUN@@
+emerald build -o dist/@@NAME@@
+```
+
+Agents start at [AGENTS.md](AGENTS.md).
+"#
+
+pub const AGENTS_TEXT: str = r#"# @@NAME@@
+
+An Emerald project. Source files end in `.blood`: Emerald is THOX.ai's distribution of the Blood language.
+
+1. Read [.agents/HANDOFF.md](.agents/HANDOFF.md) and take the first item under Next.
+2. Learn the language offline: `emerald guide`, `emerald guide std`, `emerald guide traps`.
+3. Before writing a helper, look for one: `emerald pkg search WORD`, `emerald map --sig 'std.*WORD*'`.
+4. Work in a loop: edit, then `emerald test`.
+5. Finish with `emerald check && emerald lint && emerald test`.
+6. Record what you ran and its result in the handoff, then run `emerald handoff`. It must exit 0.
+
+Interface colours come from TXF: `#05A451` primary with `#09090B` labels, `#37C77A` for small text on dark, `#047C3D` with white labels on light.
+"#

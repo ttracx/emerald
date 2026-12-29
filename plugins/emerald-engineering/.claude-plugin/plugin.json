@@ -1,7 +1,10 @@
 {
   "name": "emerald-engineering",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "THOX Emerald application engineering: create new apps, convert existing systems, and coordinate agent teams using TXF standards.",
-  "author": { "name": "THOX.ai LLC" },
-  "license": "MIT"
+  "author": { "name": "THOX.ai LLC", "url": "https://thox.ai" },
+  "homepage": "https://github.com/ttracx/emerald",
+  "repository": "https://github.com/ttracx/emerald",
+  "license": "MIT",
+  "keywords": ["thox", "emerald", "blood", "scaffold", "porting", "handoff"]
 }

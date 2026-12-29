@@ -157,7 +157,7 @@ priv fn changelog_page(css_url: str, canonical: str, move releases: Vec<Release>
 }
 
 priv fn site_nf_css() -> str {
-    "*{box-sizing:border-box}.nf{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f3efe6;font-family:\"OpenMono Kinky\",\"IBM Plex Mono\",ui-monospace,monospace}.nf-code{font-family:\"Anton\",Impact,sans-serif;font-size:clamp(72px,14vw,160px);line-height:.9;color:#e01e32;margin:0}.nf h1{font-size:18px;font-weight:400;margin:0}.nf p{margin:0;color:#9a9791}.nf a{color:#ff4258;text-decoration:none;border-bottom:1px solid #505050}.nf a:hover{color:#fff;border-color:#e01e32}"
+    "*{box-sizing:border-box}.nf{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#f3efe6;font-family:\"OpenMono Kinky\",\"IBM Plex Mono\",ui-monospace,monospace}.nf-code{font-family:\"Anton\",Impact,sans-serif;font-size:clamp(72px,14vw,160px);line-height:.9;color:#e01e32;margin:0}.nf h1{font-size:18px;font-weight:400;margin:0}.nf p{margin:0;color:#9a9791}.nf a{color:#37c77a;text-decoration:none;border-bottom:1px solid #505050}.nf a:hover{color:#fff;border-color:#e01e32}"
 }
 
 priv fn not_found_page(css_url: str) -> web.Document {

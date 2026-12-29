@@ -49,12 +49,12 @@
   fill:#eae8e2;
 }
 .rd-page #shrinking .vault-zero { fill:#8c8982 }
-.rd-page #shrinking .vault-bad { fill:#ff4258; font-weight:700 }
+.rd-page #shrinking .vault-bad { fill:#f87171; font-weight:700 }
 
 .rd-page #shrinking .vault-act { font-size:13px }
 .rd-page #shrinking .vault-step[data-tone=act] .vault-act { fill:#e4e2dc }
 .rd-page #shrinking .vault-step[data-tone=idle] .vault-act { fill:#838079 }
-.rd-page #shrinking .vault-step[data-tone=bad] .vault-act { fill:#ff4258; font-weight:700 }
+.rd-page #shrinking .vault-step[data-tone=bad] .vault-act { fill:#f87171; font-weight:700 }
 
 .rd-page #shrinking .vault[data-narrow] .vault-locked,
 .rd-page #shrinking .vault[data-narrow] .vault-val { font-size:11.2px }

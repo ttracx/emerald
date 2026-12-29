@@ -21,7 +21,7 @@ priv const RI_RIBBON: u32 = 4u32
 priv const RI_SPARK: u32 = 5u32
 priv const RI_PETAL: u32 = 6u32
 priv const RI_CANDIES: u32 = 8u32
-priv const RI_RED: u32 = 0xdc1f3au32
+priv const RI_RED: u32 = 0x05a451u32
 priv const RI_CHAR: u32 = 0x150205u32
 
 /// Particle fields, `RI_P` floats each.

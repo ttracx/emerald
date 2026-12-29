@@ -367,8 +367,8 @@ html[data-hemo-mode="1"] :is(.sw-node[data-edited] text.sw-name, .pf-root-fact) 
 html[data-hemo-mode="1"] .sw-stamp { rx: 7px; filter: none !important; fill: #ff9ab5; }
 html[data-hemo-mode="1"] .sw-id-tag { stroke: #2c1624; }
 html[data-hemo-mode="1"] .rs-chip { color: #4a1428; }
-html[data-hemo-mode="1"] .bs-store-graph text[style*="rgb(220, 31, 58)"] { fill: #ff8fb1 !important; }
-html[data-hemo-mode="1"] .bs-store-graph stop[stop-color="#dc1f3a"] { stop-color: #ff8fb1; }
+html[data-hemo-mode="1"] .bs-store-graph text[style*="rgb(5, 164, 81)"] { fill: #ff8fb1 !important; }
+html[data-hemo-mode="1"] .bs-store-graph stop[stop-color="#05a451"] { stop-color: #ff8fb1; }
 html[data-hemo-mode="1"] .pf-site-dim { fill: #d8adc0; }
 html[data-hemo-mode="1"] .pf-site-ok { fill: #fff3f6; }
 html[data-hemo-mode="1"] .pf-rust-tag { fill: var(--hm-lav); }

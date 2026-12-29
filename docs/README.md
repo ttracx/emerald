@@ -4,6 +4,8 @@ For people working on Blood itself. To learn or use the language, start with [`b
 
 | Page | Covers |
 | --- | --- |
+| [`QUICKSTART.md`](QUICKSTART.md), [`USER_GUIDE.md`](USER_GUIDE.md) | Emerald: installing and using the `emerald` command |
+| [`DEVELOPMENT.md`](DEVELOPMENT.md), [`EMERALD_ROADMAP.md`](EMERALD_ROADMAP.md), [`PRODUCT_EXPERIENCE.md`](PRODUCT_EXPERIENCE.md) | Emerald: architecture, plan and design rules |
 | [`compiler-workflow.md`](compiler-workflow.md) | Changing `compiler/`, `std/` or `pkg/`: edit, test, lint and build |
 | [`style.md`](style.md) | House style, naming, folders, visibility, APIs, build DSLs and lint |
 | [`invariants.md`](invariants.md) | Architecture invariants, canonical owners and the PR review checklist |

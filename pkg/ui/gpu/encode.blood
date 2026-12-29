@@ -131,7 +131,7 @@ fn lin_y(c: ui.Color) -> f32 {
 /// Matches `ui.linear_to_srgb_u8` on `ui.Theme.{dark,light}().text` without calling `pow` on the
 /// default text hot path; guarded in `quick_wins_tests.blood`.
 priv const THEME_TEXT_BYTES: [[u8; 3]; 2] = [
-    [244u8, 244u8, 245u8], // Dark: 0xf4f4f5
+    [250u8, 250u8, 250u8], // Dark: 0xfafafa
     [24u8, 24u8, 27u8],    // Light: 0x18181b
 ]
 

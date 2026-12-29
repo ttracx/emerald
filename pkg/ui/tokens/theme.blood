@@ -43,12 +43,12 @@ pub const DARK_TONES: [ToneRow; 5] = [
     ToneRow { l: 0.278, c: 0.016, h: 255.0, rgb: 0x232930, c256: 236 },
 ]
 
-/// Text, Quiet, Faint, Accent (Blood red), Link, then Ok, Warn and Danger at one lightness.
+/// Text, Quiet, Faint, Accent (TXF emerald), Link, then Ok, Warn and Danger at one lightness.
 pub const DARK_INKS: [InkRow; 8] = [
     InkRow { l: 0.910, c: 0.008, h: 255.0, rgb: 0xdee2e7, c256: 254, c16: Pen16.Default, bold: false, italic: false },
     InkRow { l: 0.700, c: 0.012, h: 255.0, rgb: 0x9a9fa6, c256: 247, c16: Pen16.Dim, bold: false, italic: false },
     InkRow { l: 0.570, c: 0.012, h: 255.0, rgb: 0x73787f, c256: 244, c16: Pen16.Dim, bold: false, italic: false },
-    InkRow { l: 0.660, c: 0.170, h: 25.0, rgb: 0xe8605b, c256: 167, c16: Pen16.Ansi { n: 1, bold: false }, bold: false, italic: false },
+    InkRow { l: 0.7363, c: 0.1642, h: 154.85, rgb: 0x37c77a, c256: 78, c16: Pen16.Ansi { n: 2, bold: false }, bold: false, italic: false },
     InkRow { l: 0.780, c: 0.085, h: 255.0, rgb: 0x93baed, c256: 110, c16: Pen16.Ansi { n: 4, bold: false }, bold: false, italic: false },
     InkRow { l: 0.780, c: 0.120, h: 150.0, rgb: 0x7ccd8e, c256: 114, c16: Pen16.Ansi { n: 2, bold: true }, bold: false, italic: false },
     InkRow { l: 0.780, c: 0.120, h: 80.0, rgb: 0xe0ae57, c256: 179, c16: Pen16.Ansi { n: 3, bold: true }, bold: false, italic: false },
@@ -69,7 +69,7 @@ pub const LIGHT_INKS: [InkRow; 8] = [
     InkRow { l: 0.250, c: 0.012, h: 255.0, rgb: 0x1e2227, c256: 235, c16: Pen16.Default, bold: false, italic: false },
     InkRow { l: 0.440, c: 0.012, h: 255.0, rgb: 0x4e5359, c256: 239, c16: Pen16.Dim, bold: false, italic: false },
     InkRow { l: 0.570, c: 0.012, h: 255.0, rgb: 0x73787f, c256: 242, c16: Pen16.Dim, bold: false, italic: false },
-    InkRow { l: 0.540, c: 0.190, h: 25.0, rgb: 0xc52b30, c256: 160, c16: Pen16.Ansi { n: 1, bold: false }, bold: false, italic: false },
+    InkRow { l: 0.5138, c: 0.1348, h: 151.69, rgb: 0x047c3d, c256: 22, c16: Pen16.Ansi { n: 2, bold: false }, bold: false, italic: false },
     InkRow { l: 0.480, c: 0.130, h: 255.0, rgb: 0x215da5, c256: 24, c16: Pen16.Ansi { n: 4, bold: false }, bold: false, italic: false },
     InkRow { l: 0.470, c: 0.110, h: 150.0, rgb: 0x206b38, c256: 22, c16: Pen16.Ansi { n: 2, bold: true }, bold: false, italic: false },
     InkRow { l: 0.470, c: 0.100, h: 70.0, rgb: 0x7e4f04, c256: 58, c16: Pen16.Ansi { n: 3, bold: true }, bold: false, italic: false },

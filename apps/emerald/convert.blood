@@ -1,0 +1,312 @@
+/// `emerald convert`: reads an existing app, then writes a starter project and a port plan.
+/// It never edits the source and never claims to translate it: the port itself is work for a
+/// person or an agent, and `CONVERSION.md` is their checklist.
+namespace emerald
+
+/// Directories that hold dependencies, builds or caches, not the app.
+priv const SKIP_DIRS: [str; 14] = ["node_modules", "target", "dist", "build", "out", "vendor", "venv", "__pycache__", "coverage", "Pods", "DerivedData", "bower_components", "obj", "bin"]
+
+/// Dependency manifests [[declared_deps]] can read.
+priv const MANIFESTS: [str; 5] = ["package.json", "requirements.txt", "pyproject.toml", "Cargo.toml", "go.mod"]
+
+/// No source file above this size is read; it is still counted as a file.
+priv const MAX_FILE_BYTES: u64 = 4_194_304
+
+/// Emerald refuses to walk deeper than this, which also ends symlink-free pathological trees.
+priv const MAX_DEPTH: u64 = 40
+
+priv fn one_of(names: [str], name: str) -> bool {
+    for n in names { if n == name { return true } }
+    false
+}
+
+/// The language a file extension belongs to.
+pub fn language_of(name: str) -> Option<str> {
+    let dot = std.text.rfind(name, ".") catch { NotFound { .. } => return .None }
+    match name[(dot + 1)..name.len()].clone() {
+        "ts" | "tsx" | "mts" | "cts" => .Some("TypeScript")
+        "js" | "jsx" | "mjs" | "cjs" => .Some("JavaScript")
+        "py" => .Some("Python")
+        "rs" => .Some("Rust")
+        "go" => .Some("Go")
+        "rb" => .Some("Ruby")
+        "java" => .Some("Java")
+        "kt" => .Some("Kotlin")
+        "swift" => .Some("Swift")
+        "c" | "h" => .Some("C")
+        "cc" | "cpp" | "cxx" | "hpp" => .Some("C++")
+        "cs" => .Some("C#")
+        "php" => .Some("PHP")
+        "sh" | "bash" => .Some("Shell")
+        "sql" => .Some("SQL")
+        "html" | "vue" | "svelte" => .Some("HTML")
+        "css" | "scss" => .Some("CSS")
+        "blood" => .Some("Emerald")
+        _ => .None
+    }
+}
+
+/// Where one well-known dependency goes.
+pub struct Route { pub names: Vec<str>, pub to: str, pub how: str }
+
+/// The dependencies with a known destination. Each `to` names something in this repository.
+pub fn routes() -> Vec<Route> {
+    [
+        Route { names: ["express", "fastify", "koa", "hono", "@nestjs/core", "flask", "fastapi", "django", "starlette", "uvicorn", "axum", "actix-web", "rocket", "warp", "hyper", "github.com/gin-gonic/gin", "github.com/labstack/echo/v4", "github.com/go-chi/chi/v5"], to: "http", how: "one `@derive(http.Api)` service per router" }
+        Route { names: ["axios", "node-fetch", "got", "undici", "requests", "httpx", "aiohttp", "reqwest", "ureq"], to: "http", how: "`http.Client`, stubbed in tests with `http.Client.Stub`" }
+        Route { names: ["better-sqlite3", "sqlite3", "aiosqlite", "rusqlite", "github.com/mattn/go-sqlite3", "modernc.org/sqlite"], to: "sql, sql.sqlite", how: "`@derive(sql.Row)` structs; test on `sql.sqlite.Memory`" }
+        Route { names: ["pg", "postgres", "psycopg", "psycopg2", "psycopg2-binary", "asyncpg", "tokio-postgres", "github.com/lib/pq", "github.com/jackc/pgx/v5"], to: "sql, sql.pg", how: "the same `sql` calls over PostgreSQL" }
+        Route { names: ["redis", "ioredis", "github.com/redis/go-redis/v9"], to: "redis", how: "the first-party client" }
+        Route { names: ["commander", "yargs", "minimist", "click", "typer", "clap", "structopt", "github.com/spf13/cobra", "github.com/urfave/cli/v2"], to: "std", how: "`@derive(cli.Command)`" }
+        Route { names: ["zod", "joi", "ajv", "pydantic", "marshmallow", "serde", "serde_json"], to: "std", how: "`@derive(std.Json)` plus a checking constructor" }
+        Route { names: ["dotenv", "python-dotenv", "dotenvy"], to: "config", how: "dotenv and TOML settings" }
+        Route { names: ["jest", "vitest", "mocha", "pytest", "hypothesis", "proptest", "quickcheck", "github.com/stretchr/testify"], to: "std", how: "`test` blocks; properties take a `std.Tape`" }
+        Route { names: ["winston", "pino", "loguru", "structlog", "tracing", "log", "go.uber.org/zap"], to: "log", how: "`std.Log` sinks" }
+        Route { names: ["tokio", "async-std", "rayon", "anyio"], to: "std", how: "`std.tasks` scopes: `race`, `fork`, time limits" }
+        Route { names: ["js-yaml", "yaml", "pyyaml", "serde_yaml", "gopkg.in/yaml.v3"], to: "yaml", how: "the first-party parser" }
+        Route { names: ["toml", "tomli", "github.com/BurntSushi/toml"], to: "toml", how: "the first-party parser" }
+        Route { names: ["csv", "csv-parse", "papaparse"], to: "csv", how: "the first-party reader" }
+        Route { names: ["jsonwebtoken", "pyjwt", "github.com/golang-jwt/jwt/v5"], to: "jwt", how: "unaudited: keep the original in production" }
+        Route { names: ["ws", "websockets", "socket.io"], to: "http", how: "WebSocket upgrade; Socket.IO's own protocol is not covered" }
+        Route { names: ["ratatui", "crossterm", "rich", "textual", "ink", "blessed"], to: "tui", how: "terminal UI" }
+        Route { names: ["regex"], to: "regex", how: "the first-party engine" }
+        Route { names: ["@modelcontextprotocol/sdk", "mcp"], to: "mcp", how: "the first-party server" }
+        Route { names: ["react", "react-dom", "next", "vue", "svelte", "@angular/core"], to: "keep", how: "keep the front end as it is and port the backend behind it first" }
+        Route { names: ["torch", "tensorflow", "transformers", "numpy", "pandas", "scikit-learn"], to: "keep", how: "keep as a separate service and call it over HTTP" }
+    ]
+}
+
+/// The route for dependency `name`, if there is one.
+pub fn route_for(table: [Route], name: str) -> Option<Route> {
+    for r in table { if r.names.contains(name) { return .Some(r.clone()) } }
+    .None
+}
+
+/// Text between each pair of `quote` marks in `s`.
+priv fn quoted(s: str, quote: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = s.split(quote)
+    let i: u64 = 1
+    while i < parts.len() { out.push(parts[i].clone()); i += 2 }
+    out
+}
+
+/// A Python requirement without its version, extras or marker: `Flask[async]>=3` is `flask`.
+priv fn requirement_name(s: str) -> str {
+    let out = ""
+    for b in std.bytes.of_str(s.trim()) {
+        let c = if b >= 'A' && b <= 'Z' { b + 32 } else { b }
+        let keep = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.'
+        if !keep { break }
+        out.push_byte(c & 127)
+    }
+    out
+}
+
+/// The direct dependencies `text`, a manifest called `file`, declares. It reads the common
+/// layouts line by line, so a manifest that computes its dependencies may list fewer.
+pub fn declared_deps(file: str, text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let inside = false
+    for raw in text.lines() {
+        let line = raw.trim()
+        match file {
+            "package.json" => {
+                let opens = line.starts_with(r#""dependencies""#) || line.starts_with(r#""devDependencies""#)
+                if opens { inside = !line.contains("}") }
+                if inside && line.contains("}") { inside = false }
+                if opens && line.contains("{") {
+                    let at = line.find("{") ?? 0
+                    let names = quoted(line[at..line.len()].clone(), r#"""#)
+                    let i: u64 = 0
+                    while i < names.len() { out.push(names[i].clone()); i += 2 }
+                } else if inside {
+                    let names = quoted(line, r#"""#)
+                    if names.len() > 0 { out.push(names[0].clone()) }
+                }
+            }
+            "requirements.txt" => {
+                let name = requirement_name(line)
+                if name != "" && !line.starts_with("-") { out.push(name) }
+            }
+            "pyproject.toml" => {
+                let opens = line.starts_with("dependencies") && line.contains("[")
+                if opens { inside = true }
+                if inside {
+                    for q in quoted(line, r#"""#) {
+                        let name = requirement_name(q)
+                        if name != "" { out.push(name) }
+                    }
+                    if line.ends_with("]") || line.ends_with("],") { inside = false }
+                }
+            }
+            "Cargo.toml" => {
+                if line.starts_with("[") {
+                    inside = line == "[dependencies]" || line == "[dev-dependencies]" || line == "[workspace.dependencies]"
+                } else if inside && !line.starts_with("#") && line.contains("=") {
+                    let key = line[0..(line.find("=") ?? 0)].trim()
+                    out.push(key[0..(key.find(".") ?? key.len())].clone())
+                }
+            }
+            "go.mod" => {
+                if line.starts_with("require (") { inside = true; continue }
+                if inside && line == ")" { inside = false }
+                let body = if line.starts_with("require ") { line[8..line.len()].trim() } else if inside { line.clone() } else { "" }
+                if body != "" && !body.ends_with("// indirect") { out.push(body[0..(body.find(" ") ?? body.len())].clone()) }
+            }
+            _ => ()
+        }
+    }
+    out
+}
+
+/// One language's share of the source.
+@derive(std.Json, Eq, Show)
+pub struct LanguageCount { pub language: str, pub files: u64, pub lines: u64 }
+
+/// One dependency's destination: a package, `std`, `keep` or `review`.
+@derive(std.Json, Eq, Show)
+pub struct DepPlan { pub name: str, pub to: str, pub how: str }
+
+/// What `convert` found. `translated` is always false: nothing in the plan is ported yet.
+@derive(std.Json, Eq, Show)
+pub struct Inventory {
+    pub schema_version: u64
+    pub source: str
+    pub translated: bool
+    pub languages: Vec<LanguageCount>
+    pub manifests: Vec<str>
+    pub dependencies: Vec<DepPlan>
+    pub source_files: Vec<str>
+    pub skipped: Vec<str>
+}
+
+priv fn count_lines(bytes: [u8]) -> u64 {
+    let n: u64 = 0
+    for b in bytes { if b == '\n' { n += 1 } }
+    if bytes.len() > 0 && bytes[bytes.len() - 1] != '\n' { n += 1 }
+    n
+}
+
+priv fn visit(root: str, rel: str, depth: u64, mut inv: Inventory, mut names: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = if rel == "" { root.clone() } else { std.path.join(root, rel) }
+    let entries = std.sys.Fs.list(dir)?
+    entries.sort_by({ a, b => std.text.cmp(a.name, b.name) })
+    for e in entries {
+        let at = if rel == "" { e.name.clone() } else { "$rel/${e.name}" }
+        match e.kind {
+            .Dir => {
+                if e.name.starts_with(".") || one_of(SKIP_DIRS, e.name) { continue }
+                if depth >= MAX_DEPTH { inv.skipped.push("$at (deeper than $MAX_DEPTH folders)"); continue }
+                visit(root, at, depth + 1, mut inv, mut names)?
+            }
+            .File => {
+                let manifest = one_of(MANIFESTS, e.name)
+                let language = language_of(e.name)
+                if !manifest && language is .None { continue }
+                let bytes = std.sys.Fs.read_regular_bounded(std.path.join(root, at), MAX_FILE_BYTES) catch {
+                    std.sys.IoError { kind, .. } => { inv.skipped.push("$at ($kind)"); continue }
+                }
+                if manifest {
+                    inv.manifests.push(at.clone())
+                    for d in declared_deps(e.name, std.text.from_utf8_lossy(bytes.view_of())) {
+                        if !names.contains(d) { names.push(d.clone()) }
+                    }
+                }
+                if language is .Some(lang) {
+                    let lines = count_lines(bytes.view_of())
+                    let seen = false
+                    for i in 0..inv.languages.len() {
+                        if inv.languages[i].language == lang {
+                            inv.languages[i].files += 1
+                            inv.languages[i].lines += lines
+                            seen = true
+                        }
+                    }
+                    if !seen { inv.languages.push(LanguageCount { language: lang.clone(), files: 1, lines }) }
+                    inv.source_files.push(at.clone())
+                }
+            }
+            _ => ()
+        }
+    }
+}
+
+/// Reads the app at `root` without following links or changing anything.
+pub fn take_inventory(root: str) -> Inventory needs { std.sys.Fs } fails { std.sys.IoError } {
+    let inv = Inventory {
+        schema_version: 1, source: root.clone(), translated: false, languages: [], manifests: [],
+        dependencies: [], source_files: [], skipped: [],
+    }
+    let names: Vec<str> = []
+    visit(root, "", 0, mut inv, mut names)?
+    inv.languages.sort_by({ a, b => std.Ord.cmp(b.lines, a.lines) })
+    names.sort()
+    let table = routes()
+    for name in names {
+        inv.dependencies.push(match route_for(table, name) {
+            .Some(r) => DepPlan { name: name.clone(), to: r.to.clone(), how: r.how.clone() }
+            .None => DepPlan { name: name.clone(), to: "review", how: "no known match: try `emerald pkg search`, else keep it behind a service" }
+        })
+    }
+    inv
+}
+
+/// The starter shape that fits the dependencies: a page, an API or a command.
+pub fn suggested_template(inv: Inventory) -> Template {
+    let serves = false
+    let page = false
+    let servers = routes()[0].names.clone()
+    for d in inv.dependencies { serves = serves || servers.contains(d.name) }
+    for l in inv.languages { page = page || l.language == "HTML" }
+    if serves && page { .Web } else if serves { .Api } else { .Cli }
+}
+
+/// The port plan as Markdown.
+pub fn plan_text(inv: Inventory, name: str) -> str {
+    let s = "# Converting to Emerald: $name\n\nSource: `${inv.source}`\n\n"
+    s.push("Nothing here is translated yet. `emerald convert` read the source and wrote this plan plus a starter project; the source was not changed.\n\n")
+    s.push("## Source\n\n| Language | Files | Lines |\n|---|---:|---:|\n")
+    for l in inv.languages { s.push("| ${l.language} | ${l.files} | ${l.lines} |\n") }
+    if inv.languages.is_empty() { s.push("| none recognised | 0 | 0 |\n") }
+    s.push("\nManifests read: ${if inv.manifests.is_empty() { "none" } else { std.text.join(inv.manifests, ", ") }}\n")
+    s.push("\n## Dependencies\n\n| Dependency | Goes to | How |\n|---|---|---|\n")
+    for d in inv.dependencies { s.push("| `${d.name}` | ${d.to} | ${d.how} |\n") }
+    if inv.dependencies.is_empty() { s.push("| none found | | |\n") }
+    s.push("\n`keep` stays in its own language. `review` needs a decision before that part is ported.\n")
+    s.push("\n## Order of work\n\n")
+    s.push("1. Record what the original does: run it and save real inputs and outputs as fixtures.\n")
+    s.push("2. Port the data types, then the pure functions, each with a test built from a fixture.\n")
+    s.push("3. Turn each outside dependency into a `service`, so tests can replace it.\n")
+    s.push("4. Port the edges last: HTTP routes, commands, storage.\n")
+    s.push("5. Run both versions on every fixture and compare. Keep the original until they match.\n")
+    s.push("\n## Files to port\n\nTick a file only when its tests pass against the original's output.\n\n")
+    for f in inv.source_files { s.push("- [ ] `$f`\n") }
+    if inv.source_files.is_empty() { s.push("- none recognised\n") }
+    if !inv.skipped.is_empty() {
+        s.push("\n## Not read\n\n")
+        for f in inv.skipped { s.push("- $f\n") }
+    }
+    s
+}
+
+/// `emerald convert SRC [--out DIR] [--name NAME]`.
+pub fn cmd_convert(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    let p = parse_flags("convert", args, ["out", "name"], [])?
+    let src = one_operand("convert", p, .None)?
+    if !std.sys.Fs.exists(src)? { fail Fault.Failed { message: "convert: $src does not exist" } }
+    let kind = std.sys.Fs.lstat(src)?.kind
+    if !(kind is .Dir) { fail Fault.Failed { message: "convert: $src is not a directory" } }
+    let name = package_name(p.options.lookup("name") ?? src)?
+    let out = p.options.lookup("out") ?? "$name-emerald"
+    let inv = take_inventory(src)?
+    let template = suggested_template(inv)
+    let files = project_files(template, name)
+    files.push(ProjectFile { path: "CONVERSION.md", text: plan_text(inv, name) })
+    files.push(ProjectFile { path: "conversion.json", text: "${std.json.encode<Inventory>(inv)}\n" })
+    write_project(out, files)?
+    let review: u64 = 0
+    for d in inv.dependencies { if d.to == "review" { review += 1 } }
+    std.sys.Stdio.write_out("planned $name in $out: ${inv.source_files.len()} files to port, ${inv.dependencies.len()} dependencies ($review to review)\nNothing is translated yet. Start with $out/CONVERSION.md\n")?
+    0
+}

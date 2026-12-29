@@ -2,6 +2,7 @@
 .blood-db/
 /scratch/
 /.agents/*
+!/.agents/HANDOFF.md
 !/.agents/skills/
 /.agents/skills/*
 !/.agents/skills/sweep/

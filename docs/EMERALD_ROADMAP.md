@@ -16,22 +16,24 @@ Turn the existing Blood fork into a THOX TXF-native engineering platform with re
 
 ## Phase 1: developer experience
 
-- [ ] Define Emerald CLI branding and command migration. Current executable and package identity remain upstream blood; do not document emerald as available until implemented and tested.
-- [ ] Add first-run environment doctor and toolchain diagnostics.
+- [x] Add an `emerald` command that runs the `blood` compiler underneath. The compiler, file extension and package names stay Blood's; see [the decision log](emerald/DECISIONS.md).
+- [x] Add first-run environment doctor and toolchain diagnostics.
 - [ ] Add reproducible install/update/uninstall flows with checksums and rollback.
 - [ ] Publish versioned language and toolchain compatibility guidance.
 
 ## Phase 2: application engineering
 
-- [ ] New-app templates with explicit target, UI, storage, networking, and deployment decisions.
+- [x] Templates for a command, JSON API, web app and library (`emerald new`).
+- [ ] Storage and deployment decisions in the templates.
 - [ ] Native desktop and WebAssembly starter applications.
-- [ ] Project architecture and dependency inventory reports.
+- [x] Dependency and file inventory reports (`emerald convert`).
 - [ ] Standardized test, accessibility, performance, privacy, and security gates.
 - [ ] Generated architecture decisions, test plans, release notes, and operator handoffs.
 
 ## Phase 3: conversion and modernization
 
-- [ ] Source inventory and behavior baseline for existing applications.
+- [x] Source inventory for existing applications.
+- [ ] Behavior baseline for existing applications.
 - [ ] Framework/runtime compatibility matrix.
 - [ ] Incremental strangler migration plan and rollback points.
 - [ ] API/data contract parity tests and golden workflow tests.
@@ -40,7 +42,8 @@ Turn the existing Blood fork into a THOX TXF-native engineering platform with re
 
 ## Phase 4: agent team runtime integrations
 
-- [ ] Claude Code plugin packaging and installation validation.
+- [x] Claude Code plugin packaging, checked with `claude plugin validate`.
+- [ ] Plugin run by an agent on a real task.
 - [ ] Generic Agent Skills packaging.
 - [ ] Additional adapters for supported agent runtimes.
 - [ ] Agent assignment/ownership manifest and machine-readable handoff records.
@@ -56,5 +59,6 @@ A release requires reproducible build/install evidence, passing compiler/package
 - The inherited language is pre-alpha and may break compatibility before 1.0.
 - The inherited ownership checker has known gaps.
 - Inherited cryptography and TLS are unaudited.
-- The executable/package naming still uses Blood.
+- The compiler, file extension and package names still use Blood. `emerald` is a front end to it.
+- Only Linux x86-64 has been tested; see [the validation report](emerald/VALIDATION.md).
 - Unchecked roadmap items are not represented as implemented.

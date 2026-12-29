@@ -656,13 +656,13 @@ priv fn role_spec(role: Role) -> RoleSpec {
         Role.Mut => RoleSpec { r: 153u8, g: 148u8, b: 140u8, a16: 90u8, bold: false, italic: false, is_default_fg: false }
         Role.Fnt => RoleSpec { r: 91u8, g: 87u8, b: 81u8, a16: 90u8, bold: false, italic: false, is_default_fg: false }
         Role.Err => RoleSpec { r: 255u8, g: 40u8, b: 68u8, a16: 91u8, bold: false, italic: false, is_default_fg: false }
-        Role.Acc => RoleSpec { r: 255u8, g: 40u8, b: 68u8, a16: 31u8, bold: false, italic: false, is_default_fg: false }
+        Role.Acc => RoleSpec { r: 55u8, g: 199u8, b: 122u8, a16: 32u8, bold: false, italic: false, is_default_fg: false }
         Role.Sec => RoleSpec { r: 147u8, g: 174u8, b: 196u8, a16: 36u8, bold: false, italic: false, is_default_fg: false }
         Role.Warn => RoleSpec { r: 227u8, g: 171u8, b: 85u8, a16: 33u8, bold: false, italic: false, is_default_fg: false }
         Role.Adv => RoleSpec { r: 147u8, g: 174u8, b: 196u8, a16: 36u8, bold: false, italic: false, is_default_fg: false }
         Role.Ok => RoleSpec { r: 169u8, g: 184u8, b: 148u8, a16: 32u8, bold: false, italic: false, is_default_fg: false }
-        Role.Kw => RoleSpec { r: 217u8, g: 138u8, b: 148u8, a16: 35u8, bold: false, italic: false, is_default_fg: false }
-        Role.Fx => RoleSpec { r: 255u8, g: 117u8, b: 132u8, a16: 95u8, bold: false, italic: false, is_default_fg: false }
+        Role.Kw => RoleSpec { r: 143u8, g: 211u8, b: 174u8, a16: 36u8, bold: false, italic: false, is_default_fg: false }
+        Role.Fx => RoleSpec { r: 55u8, g: 199u8, b: 122u8, a16: 92u8, bold: false, italic: false, is_default_fg: false }
         Role.Ty => RoleSpec { r: 217u8, g: 189u8, b: 147u8, a16: 33u8, bold: false, italic: false, is_default_fg: false }
         Role.Pth => RoleSpec { r: 163u8, g: 155u8, b: 142u8, a16: 39u8, bold: false, italic: false, is_default_fg: false }
         Role.Str => RoleSpec { r: 169u8, g: 184u8, b: 148u8, a16: 32u8, bold: false, italic: false, is_default_fg: false }
@@ -698,7 +698,7 @@ priv fn bg_spec(bg: Bg) -> BgSpec {
         Bg.WPill => BgSpec { has: true, r: 227u8, g: 171u8, b: 85u8, a16: 43u8 }
         Bg.OkPill => BgSpec { has: true, r: 237u8, g: 236u8, b: 231u8, a16: 47u8 }
         Bg.Chip => BgSpec { has: true, r: 27u8, g: 26u8, b: 24u8, a16: 0u8 }
-        Bg.Band => BgSpec { has: true, r: 22u8, g: 14u8, b: 15u8, a16: 0u8 }
+        Bg.Band => BgSpec { has: true, r: 14u8, g: 22u8, b: 17u8, a16: 0u8 }
         Bg.Hit => BgSpec { has: true, r: 90u8, g: 23u8, b: 34u8, a16: 41u8 }
     }
 }

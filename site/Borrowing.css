@@ -42,7 +42,7 @@
 .rd-page .loan-compare .rust-example { padding-left:1.5ch; box-shadow:inset 2px 0 #454545 }
 .rd-page .loan-compare pre > span { display:block; white-space:pre-wrap; padding-left:2ch; text-indent:-2ch }
 .rd-page .loan-tail { display:inline-block; white-space:pre; text-indent:0 }
-.rd-page .rust-life { color:#ff4258; font-weight:700 }
+.rd-page .rust-life { color:#f87171; font-weight:700 }
 .rd-page .loan-returns { display:inline-block; position:relative; isolation:isolate; white-space:pre; text-indent:0 }
 .rd-page .loan-returns .source-ink { width:5.52ch }
 .rd-page .loan-returns [data-lit] { color:#090909; font-weight:700 }

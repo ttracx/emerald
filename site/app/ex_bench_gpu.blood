@@ -415,7 +415,7 @@ priv fn bench_frag_glsl() -> str {
     uniform float flows[44];   // -1..1: how fast the tip is moving, positive while it grows
 
     const vec3 BG = vec3(10.0 / 255.0);                 // the sheet's ground, #0a0a0a
-    const vec3 RED = vec3(220.0, 31.0, 58.0) / 255.0;   // the drop's printed crimson, #dc1f3a
+    const vec3 RED = vec3(5.0, 164.0, 81.0) / 255.0;   // TXF emerald, #05a451
     const vec3 WET = vec3(244.0, 104.0, 118.0) / 255.0; // the same ink catching light at a moving tip
     const vec3 HATCH = vec3(0.19);
 

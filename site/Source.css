@@ -54,7 +54,7 @@
   white-space:nowrap;
   user-select:none;
 }
-.rd-page .source-note[data-tone=warn] { color:#ff4258 }
+.rd-page .source-note[data-tone=warn] { color:#f87171 }
 .rd-page .source-row:hover .source-note:not([data-tone=warn]) { color:#fff }
 
 /* The stamp has a fixed, ten-cell printing plate. Its lettering is a

@@ -1,0 +1,142 @@
+/// Tests for Emerald's own verbs, all on an in-memory file system.
+namespace emerald
+
+/// A handoff the check accepts, for a project holding `package.blood`.
+priv const READY: str = r#"# Agent handoff: demo
+
+Last verified: 2026-12-28 by Claude
+
+## Status
+
+- Next: port the parser
+
+## Key files
+
+| Path | Role |
+|---|---|
+| `package.blood` | Manifest |
+
+## Conventions
+
+- Test: `emerald test`
+
+## Blockers and open questions
+
+- None
+
+## Assignments
+
+| Lane | Task | Inputs | Exit evidence | Stop |
+|---|---|---|---|---|
+| Codex | Port the parser | CONVERSION.md | Commit and test output | Tests fail twice |
+
+## Evidence
+
+| Command | Result |
+|---|---|
+| `emerald test` | 3 passed |
+"#
+
+test "flags take a value after a space or an equals sign, and unknown ones are refused" {
+    let p = parse_flags("new", ["app", "--template", "web", "--name=demo"], ["template", "name"], [])?
+    assert p.operands == ["app"]
+    assert p.options.lookup("template") == .Some("web") && p.options.lookup("name") == .Some("demo")
+    let bad = try parse_flags("new", ["--color"], ["template"], [])
+    assert bad is .Err(.Usage { message }) && message.contains("--color")
+    let short = try parse_flags("new", ["--template"], ["template"], [])
+    assert short is .Err(.Usage { message }) && message.contains("needs a value")
+}
+
+test "package names come from the last path segment" {
+    assert package_name("/tmp/My-App/")? == "my_app"
+    assert package_name("api2")? == "api2"
+    assert (try package_name("9lives")) is .Err(.Usage { .. })
+    assert (try package_name("/")) is .Err(.Usage { .. })
+}
+
+test "every template fills its placeholders and carries a handoff" {
+    for t in [Template.Cli, Template.Api, Template.Web, Template.Lib] {
+        let paths: Vec<str> = []
+        for f in project_files(t, "demo") {
+            assert !f.text.contains("@@")
+            paths.push(f.path.clone())
+        }
+        assert paths.contains("package.blood") && paths.contains("AGENTS.md") && paths.contains(HANDOFF_PATH)
+    }
+}
+
+test "new refuses a directory that already holds files" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert cmd_new(["/w/demo", "--template", "lib"])? == 0
+        assert std.sys.Fs.read_text("/w/demo/lib.blood")?.contains("namespace demo")
+        let code = try { cmd_new(["/w/demo"])? } catch { Fault.Failed { message } => { assert message.contains("not empty"); 1 }, _ => ? }
+        assert code == 1
+    }
+}
+
+test "an untouched starter handoff is not ready, a filled one is" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/w/demo/.agents")?
+        std.sys.write_text("/w/demo/package.blood", "")?
+        std.sys.write_text("/w/demo/.agents/HANDOFF.md", starter_handoff("demo"))?
+        assert cmd_handoff(["/w/demo"])? == 1
+        std.sys.write_text("/w/demo/.agents/HANDOFF.md", READY)?
+        assert handoff_problems("/w/demo", READY).len() == 0
+        assert cmd_handoff(["/w/demo"])? == 0
+    }
+}
+
+priv fn problem_named(text: str, part: str) -> bool needs { std.sys.Fs } {
+    std.text.join(handoff_problems("/w", text), "\n").contains(part)
+}
+
+test "each missing part of a handoff is named" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/w")?
+        std.sys.write_text("/w/package.blood", "")?
+        assert problem_named(READY.replace("2026-12-28", "soon"), "Last verified")
+        assert problem_named(READY.replace("## Evidence", "## Notes"), "`## Evidence`")
+        assert problem_named(READY.replace("`package.blood`", "`gone.blood`"), "`gone.blood` does not exist")
+        assert problem_named(READY.replace("| Tests fail twice |", "| |"), "`Codex` does not fill")
+        assert problem_named(READY.replace("| 3 passed |", "| FILL |"), "1 FILL")
+    }
+}
+
+test "dependencies are read from each manifest layout" {
+    let package = "{\n  \"dependencies\": {\n    \"express\": \"^4\",\n    \"zod\": \"3\"\n  },\n  \"devDependencies\": { \"vitest\": \"1\", \"left-pad\": \"1\" },\n  \"license\": \"MIT\"\n}"
+    assert declared_deps("package.json", package) == ["express", "zod", "vitest", "left-pad"]
+    assert declared_deps("requirements.txt", "# web\nFlask[async]>=3 ; python_version > '3.9'\n-r dev.txt\nredis==5\n") == ["flask", "redis"]
+    assert declared_deps("pyproject.toml", "[project]\ndependencies = [\n  \"fastapi>=0.1\",\n  \"httpx\",\n]\n[tool.x]\nname = \"no\"\n") == ["fastapi", "httpx"]
+    assert declared_deps("Cargo.toml", "[package]\nname = \"x\"\n[dependencies]\nserde = { version = \"1\" }\ntokio.workspace = true\n[features]\na = []\n") == ["serde", "tokio"]
+    assert declared_deps("go.mod", "module x\nrequire (\n\tgithub.com/lib/pq v1\n\tgolang.org/x/sys v0 // indirect\n)\nrequire github.com/spf13/cobra v1\n") == ["github.com/lib/pq", "github.com/spf13/cobra"]
+}
+
+test "convert plans a port, leaves the source alone and claims no translation" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/w/shop/src")?
+        std.sys.Fs.make_dir_all("/w/shop/node_modules/express")?
+        let manifest = "{\n\"dependencies\": {\n\"express\": \"4\",\n\"left-pad\": \"1\"\n}\n}\n"
+        std.sys.write_text("/w/shop/package.json", manifest)?
+        std.sys.write_text("/w/shop/src/index.ts", "const a = 1\nconst b = 2")?
+        std.sys.write_text("/w/shop/node_modules/express/index.js", "x\n")?
+        assert cmd_convert(["/w/shop", "--out", "/w/out"])? == 0
+
+        let inv = std.json.decode<Inventory>(std.sys.Fs.read_text("/w/out/conversion.json")?)?
+        assert !inv.translated && inv.source_files == ["src/index.ts"]
+        assert inv.languages == [LanguageCount { language: "TypeScript", files: 1, lines: 2 }]
+        assert inv.dependencies.len() == 2 && inv.dependencies[0].to == "http" && inv.dependencies[1].to == "review"
+        let plan = std.sys.Fs.read_text("/w/out/CONVERSION.md")?
+        assert plan.contains("Nothing here is translated yet") && plan.contains("- [ ] `src/index.ts`")
+        assert std.sys.Fs.read_text("/w/out/package.blood")?.contains("name: \"http\"")
+        assert std.sys.Fs.read_text("/w/shop/package.json")? == manifest
+    }
+}
+
+test "every package a route names exists in this repository's catalog" {
+    let known: Vec<str> = ["std", "keep", "http", "sql", "sql.sqlite", "sql.pg", "redis", "config", "log", "yaml", "toml", "csv", "jwt", "tui", "regex", "mcp"]
+    let seen: Set<str> = Set.new()
+    for r in routes() {
+        for part in r.to.split(", ") { assert known.contains(part) }
+        for name in r.names { assert seen.insert(name.clone()) }
+    }
+}

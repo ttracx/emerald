@@ -1,63 +1,64 @@
 ---
 name: emerald-create-app
-description: Create a new application with THOX Emerald. Use for new native, desktop, CLI, service, or WebAssembly projects and app scaffolding.
+description: Create a new Emerald app from scratch - a command-line tool, JSON API, web app or library, with working tests, TXF styling and an agent handoff. Use when someone asks to build, start or scaffold something in Emerald or Blood.
 ---
 
-# Create an application with Emerald
+# Create an Emerald app
 
-Deliver a runnable, tested application with maintainable architecture, TXF design, security boundaries, and a complete handoff.
+The result is a running slice with tests, not a skeleton. Read the emerald skill first if you haven't written Blood in this session.
 
-## 1. Inspect and select the target
+## 1. Pick the shape
 
-- Read the Emerald lead skill, Blood language skill, and relevant platform guide.
-- Inspect installed compiler/toolchain versions, target triple, linker, native UI dependencies, and package cache.
-- Identify whether the project is a native app, WebAssembly app, CLI, library, or service. Do not assume every UI or service is best implemented in Blood.
-- If required platform capabilities are unsupported, document the gap and propose an interoperable boundary rather than faking support.
+| They want | Template | You get |
+|---|---|---|
+| A command, script or batch job | `cli` | Parsed arguments, exit codes |
+| A backend other software calls | `api` | Typed JSON routes and a generated client |
+| Something people open in a browser | `web` | A TXF page and a JSON API in one binary |
+| Code other Emerald projects import | `lib` | A library and its tests |
 
-## 2. Define the application contract
+If the request fits two, take the smaller one and say which you took. Native desktop windows use `pkg/ui` and have no template: read `emerald guide ui` first, because Linux needs extra system libraries.
 
-Capture user problem, users, workflows, non-goals, platforms, distribution, offline requirements, data sensitivity, integrations, functional acceptance criteria, failure states, accessibility, performance, privacy, security, ownership, maintenance, and release/rollback constraints.
+Before building anything larger than a small tool, write down in the README: who it is for, what it must do, what it won't do, what data it holds, and how you'll know it works. Ask only about a gap that would change the design.
 
-Create docs/PRODUCT_BRIEF.md, docs/ARCHITECTURE.md, and docs/TEST_PLAN.md unless equivalent documents already exist.
+## 2. Create it and prove the starting point
 
-## 3. Architecture and scaffold
+```sh
+emerald doctor
+emerald new my-app --template web
+cd my-app
+emerald pkg lock      # api and web only; needs network access to GitHub
+emerald test
+```
 
-- Inspect blood pkg search, blood map, examples, and current package docs before adding reusable code.
-- Follow skills/blood/SKILL.md, docs/style.md, and docs/invariants.md.
-- Use the smallest architecture that meets requirements. Keep domain logic pure and I/O behind declared services.
-- Prefer explicit capabilities, typed boundaries, and deterministic tests.
-- Choose persistence and network dependencies only after evaluating data model and threat surface.
-- Keep app code separate from compiler internals.
+`emerald new` refuses a directory that already has files. Stop and fix the setup if this first test does not pass; nothing you add later will be trustworthy.
 
-## 4. UI and TXF
+## 3. Build one slice end to end
 
-- Apply tokens from docs/brand/TXF.md.
-- Use reviewed THOX marks from the canonical brand library. Do not recreate or distort the logo.
-- Provide dark and light themes where supported.
-- Verify contrast, keyboard navigation, focus, screen-reader labels, responsive layouts, reduced motion, and empty/loading/error states.
-- Avoid fake functionality, inert controls, and placeholder content in acceptance paths.
+Take the single most important thing the app does and carry it through every layer before starting a second:
 
-## 5. Implement in vertical slices
+1. Write the contract: a `service` with typed input, output and failures.
+2. Write a failing test against it, using `provide` for files, time, network and storage.
+3. Implement the `layer` until it passes.
+4. Connect the edge: route, command or page. In a page, handle loading, empty and error states.
 
-For each slice define the user-visible outcome, domain/API contract, smallest end-to-end path, deterministic unit/integration tests, privacy-safe telemetry, and documentation update. Keep interfaces stable between agent-owned slices. One integrator owns shared contracts and merges.
+For storage, add `sql` and `sql.sqlite` with `emerald pkg add NAME --dry-run`, then follow the grants it prints. Give each dependency only the `caps` it asks for.
 
-## 6. Verify and prepare release
+`api` and `web` listen on `127.0.0.1` only. Opening that wider, adding sign-in or storing personal data is a decision for the person, so ask.
 
-- Run relevant blood test, blood check, blood lint, and blood build commands as directed by repository instructions.
-- Run platform-specific build and launch checks.
-- Run dependency/security checks, secret scans, and permission review.
-- Test offline, failure, cancellation, and recovery behavior where applicable.
-- Record exact commands, environment, versions, results, and skipped checks.
-- Prepare setup, operations, release notes, and rollback instructions.
+## 4. Prove it runs
 
-## Required output
+Tests don't show that the program starts. Build it, run it and use it once:
 
-- Runnable source project.
-- Product brief and architecture decision record.
-- Test plan and test evidence.
-- TXF asset/token provenance.
-- Security and privacy notes.
-- Build/run instructions.
-- .agents/HANDOFF.md update with owner, branch, commit, status, next steps, and blockers.
+```sh
+emerald check && emerald lint && emerald test
+emerald build -o dist/my-app
+./dist/my-app
+```
 
-Never call an app production-ready solely because it compiles.
+For `api` and `web`, call a route with `curl` while it runs. For a page, look at it.
+
+For anything with an interface, check it by keyboard alone, with visible focus, at phone width and with reduced motion. For anything on a network, test a slow, failed and cancelled request.
+
+## 5. Hand it over
+
+Delete the greeting example once real code replaces it. Then fill in `.agents/HANDOFF.md` using the emerald-team-handoff skill. Report what runs, what you checked and what is missing, in that order.

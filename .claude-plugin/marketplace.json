@@ -1,0 +1,12 @@
+{
+  "name": "emerald",
+  "owner": { "name": "THOX.ai LLC", "url": "https://thox.ai" },
+  "metadata": { "description": "Build and convert apps with Emerald, THOX.ai's distribution of the Blood language." },
+  "plugins": [
+    {
+      "name": "emerald-engineering",
+      "source": "./plugins/emerald-engineering",
+      "description": "Create new Emerald apps, convert existing ones and hand work between agents with evidence."
+    }
+  ]
+}

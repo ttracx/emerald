@@ -27,7 +27,7 @@
   .rd-page .sky-paper .draggable-star:not([aria-pressed=true]):hover::after { opacity:1; color:var(--bs-red) }
 }
 .rd-page #meta .readout { width: 100%; min-width:0; max-width: 19em; font-size: clamp(16px,1.25vw,20px); line-height: 1.55; color: #ddd }
-.rd-page .readout strong { font-weight: inherit; color: #ff4258 }
+.rd-page .readout strong { font-weight: inherit; color: #37c77a }
 .rd-page .readout button { background: none; color: inherit; padding: 0; border: none; cursor: pointer; font: inherit }
 .rd-page .readout button:not(:disabled):hover { color: #fff }
 .rd-page .star-record { margin-bottom: 1.2em; color: white; white-space: nowrap }
@@ -59,7 +59,7 @@
 .rd-page .observed-json .json-field { margin-left:2ch; white-space:nowrap; color:#ecebe7 }
 .rd-page .observed-json .json-tail { display:grid }
 .rd-page .observed-json .json-tail > div { grid-area:1/1 }
-.rd-page .observed-json .new-property { color:#ff4258 }
+.rd-page .observed-json .new-property { color:#37c77a }
 .rd-page .orbit-command { position:relative; margin-bottom:1em; white-space:pre; color:#fff }
 .rd-page .orbit-command > span { position:absolute; top:0; left:7ch }
 .rd-page .argument { display:flex; align-items:center; justify-content:space-between; max-width:20ch }
@@ -72,7 +72,7 @@
 .rd-page .derive-step button, .rd-page .toggle-flag { min-height: 44px; color: #b1b1b1 }
 .rd-page .derive-step button:disabled { color: #505050; cursor: default }
 .rd-page .toggle-flag { min-width: 5.6em; color: #eee; text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--bs-red) }
-.rd-page .toggle-flag[aria-pressed="true"] { color: #ff4258 }
+.rd-page .toggle-flag[aria-pressed="true"] { color: #37c77a }
 .rd-page .chart-globe { position:absolute; inset:0; outline:none; cursor:grab; touch-action:pan-y; user-select:none }
 .rd-page .chart-globe:active { cursor:grabbing }
 .rd-page .derive-examples:has(.chart-globe:focus-visible) .chart-names button[aria-pressed=true] { text-decoration-thickness:2px; text-decoration-color:white }

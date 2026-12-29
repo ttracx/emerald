@@ -32,8 +32,8 @@
   --bs-surface-2: #161618;
   --bs-rule: #222120;
   --bs-rule-strong: #343230;
-  --bs-red: #dc1f3a;
-  --bs-red-bright: #ff4258;
+  --bs-red: #05a451;
+  --bs-red-bright: #37c77a;
   --bs-ink: #f4f2ee;
   --bs-ink-body: #c9c6c0;
   --bs-ink-2: #94918b;
@@ -95,7 +95,7 @@ html, body {
   min-height: 100vh;
   min-height: 100svh;
   background:
-    radial-gradient(ellipse 56% 28% at 14% 0%, rgba(220, 31, 58, 0.09), transparent 72%),
+    radial-gradient(ellipse 56% 28% at 14% 0%, rgba(5, 164, 81, 0.09), transparent 72%),
     var(--bs-ground);
   font-family: var(--bs-text);
   font-size: var(--bs-fs);
@@ -502,7 +502,7 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--bs-red-bright);
-  border: 1px solid rgba(220, 31, 58, 0.45);
+  border: 1px solid rgba(5, 164, 81, 0.45);
 }
 
 .cl-commit {
@@ -618,7 +618,7 @@ html, body {
 
 .cl-body a.cl-ref {
   color: #e4b4bc;
-  text-decoration-color: rgba(220, 31, 58, 0.45);
+  text-decoration-color: rgba(5, 164, 81, 0.45);
   font-variant-numeric: tabular-nums;
 }
 
@@ -712,8 +712,8 @@ html, body {
 
 .cl-callout-warning,
 .cl-callout-caution {
-  background: rgba(220, 31, 58, 0.045);
-  border-left-color: rgba(220, 31, 58, 0.7);
+  background: rgba(5, 164, 81, 0.045);
+  border-left-color: rgba(5, 164, 81, 0.7);
 }
 
 .cl-callout-label {

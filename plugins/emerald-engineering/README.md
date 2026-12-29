@@ -1,33 +1,29 @@
-# Emerald Engineering Plugin
+# Emerald Engineering plugin
 
-Claude Code plugin for THOX Emerald. It provides one task-led entry point and three specialist workflows, aligned to the normative THOX TXF 5.1 experience standard and [Emerald Product Experience](../../docs/PRODUCT_EXPERIENCE.md):
+One entry point and three workflows for building apps with [Emerald](../../README.md), following THOX TXF 5.1 and the [Emerald product experience](../../docs/PRODUCT_EXPERIENCE.md).
 
-- emerald: lead orchestrator and task router.
-- emerald-create-app: new application delivery.
-- emerald-convert-app: existing application conversion and modernization.
-- emerald-team-handoff: multi-agent coordination and durable handoffs.
+| Skill | Use it to |
+|---|---|
+| `emerald` | Start anything. It covers setup, language rules and TXF colours, and routes to the others |
+| `emerald-create-app` | Create a command, API, web app or library |
+| `emerald-convert-app` | Port an existing app and prove it still behaves the same |
+| `emerald-team-handoff` | Resume, split or pass on work |
 
-## Install from a local checkout
+| Agent | Does |
+|---|---|
+| `emerald-porter` | Ports the files it is given, with tests from fixtures |
+| `emerald-verifier` | Re-runs the evidence and compares both versions. It doesn't fix |
 
-    claude --plugin-dir ./plugins/emerald-engineering
+## Install
 
-For repository-based installation, use the supported Claude Code plugin marketplace workflow for the installed Claude Code version. This directory is the plugin root.
+In Claude Code:
 
-## Skill invocation
+```text
+/plugin install emerald-engineering --marketplace ttracx/emerald
+```
 
-Use the skill names directly in a Claude Code session:
+From a local checkout: `claude --plugin-dir ./plugins/emerald-engineering`.
 
-- /emerald
-- /emerald-create-app
-- /emerald-convert-app
-- /emerald-team-handoff
+Other agents can read the `SKILL.md` files directly; they are plain Markdown. The skills call the `emerald` command, so [install it](../../docs/QUICKSTART.md) first.
 
-The master skill routes requests to Create, Convert, or Resume and the existing skills/blood/SKILL.md language workflow. It uses the shared states Discovered, Planned, Delegated, Implemented, Verified, Blocked, and Accepted. The plugin does not replace upstream compiler documentation. TXF authority and token-pack version distinctions are documented in ../../docs/brand/TXF.md. The software-specific Quiet Precision application is defined in ../../docs/PRODUCT_EXPERIENCE.md. Quiet Precision review findings and the proposed first-run study live in ../../docs/reviews/quiet-precision/.
-
-## Operating model
-
-The lead agent owns the integrated plan and final acceptance. Specialist agents work in bounded scopes, use separate branches or worktrees when editing concurrently, and return evidence plus a handoff. Only the integrator changes shared files or resolves cross-agent conflicts. No agent claims a test, deployment, or acceptance it did not perform.
-
-## Compatibility
-
-Skills use Markdown frontmatter and the Agent Skills directory convention. The Claude Code manifest is intentionally minimal; tool permissions and MCP connections remain governed by the host environment and user authorization.
+The plugin has no hooks, no servers and no permissions of its own. Merging, publishing and deploying stay with the person.

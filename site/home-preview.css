@@ -104,7 +104,7 @@ html:not([data-hemo-mode]) .rd-page [role=tablist][data-spot]::after { display:n
 .rd-page .bs-hero-lead a:not(.bs-stamp) { color:#fff; text-decoration:underline; text-decoration-color:#555; text-decoration-thickness:1px; text-underline-offset:.28em }
 .rd-page .bs-hero-lead a:not(.bs-stamp):hover { text-decoration-color:var(--bs-red) }
 .rd-page .hero-warning { margin:0; color:var(--bs-ink-2); line-height:var(--bs-lh); text-wrap:balance }
-.rd-page .hero-warning strong { color:#ff4258; font-weight:inherit }
+.rd-page .hero-warning strong { color:#f87171; font-weight:inherit }
 .rd-page .bs-install-inline button.start-command { display:grid; position:relative; width:100%; max-width:100%; overflow:visible; white-space:normal; cursor:pointer }
 .rd-page .start-lines { display:block; min-width:0 }
 .rd-page .start-line { display:block; padding-left:2ch; text-indent:-2ch; line-height:var(--bs-lh); overflow-wrap:anywhere }
@@ -116,7 +116,7 @@ html:not([data-hemo-mode]) .rd-page [role=tablist][data-spot]::after { display:n
   .rd-page .tool-charts .bs-row-text { grid-template-areas:"lbl gain" "bar bar" }
   .rd-page .tool-charts .bs-row-text > :nth-child(4) { display:none }
 }
-.rd-page .start-url { color:#ff4258 }
+.rd-page .start-url { color:#37c77a }
 
 .rd-page .bs-install-inline button.start-command { box-sizing:border-box; padding:1.2em 1.4em; border:1px solid #343230; background:#131211; font-size:inherit }
 .rd-page .bs-install-inline button.start-command:hover { border-color:#5a5650 }

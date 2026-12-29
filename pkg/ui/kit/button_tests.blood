@@ -436,8 +436,9 @@ test "button resolved states meet WCAG AA contrast across dark and light themes"
         let pressed = ui.engine.resolve_quad_fill(prim_st, true, ui.engine.PRESS, th)
         let focused = ui.engine.resolve_quad_fill(prim_st, true, ui.engine.FOCUS, th)
         assert ui.engine.lin_y(pressed) < ui.engine.lin_y(hover) && ui.engine.lin_y(hover) < ui.engine.lin_y(rest)
-        assert pack_rgb(hover) == 0xcd2323u32 && pack_rgb(pressed) == 0xbd2121u32
-        assert pack_rgb(focused) == 0xbd2121u32
+        let (want_hover, want_pressed): (u32, u32) = match th { .Dark => (0x05994b, 0x048d46), .Light => (0x047339, 0x036b34) }
+        assert pack_rgb(hover) == want_hover && pack_rgb(pressed) == want_pressed
+        assert pack_rgb(focused) == want_pressed
 
         let d_ix = md.child("d")
         let .Some(dk_ix) = w.slab.shown.find(d_ix) else { assert false; return }
@@ -621,5 +622,5 @@ test "button resolved states meet WCAG AA contrast across dark and light themes"
     assert ic_st.focus_for == icon_action_id
     let .Some(ic_h) = ic_st.hover_bg else { assert false; return }
     let .Some(ic_p) = ic_st.pressed_bg else { assert false; return }
-    assert pack_rgb(ic_h) == 0xcd2323u32 && pack_rgb(ic_p) == 0xbd2121u32
+    assert pack_rgb(ic_h) == 0x05994bu32 && pack_rgb(ic_p) == 0x048d46u32
 }

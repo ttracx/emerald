@@ -1,6 +1,13 @@
 <div align="center">
 
-# Emerald
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/emerald-dark.svg">
+  <img src="docs/assets/emerald-light.svg" alt="Emerald" width="360">
+</picture>
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-05A451)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/ttracx/emerald/dev?color=05A451)](https://github.com/ttracx/emerald/commits/dev)
+[![THOX.ai](https://img.shields.io/badge/THOX.ai-05A451)](https://thox.ai)
 
 **A THOX engineering environment for building dependable applications.**
 
@@ -9,6 +16,9 @@
 [Quick start](#quick-start) · [Product experience](docs/PRODUCT_EXPERIENCE.md) · [TXF brand system](docs/brand/TXF.md) · [Engineering plugin](plugins/emerald-engineering/) · [Roadmap](docs/EMERALD_ROADMAP.md) · [Upstream Blood](https://github.com/anomalyco/blood)
 
 </div>
+
+> [!WARNING]
+> **Emerald inherits Blood's status: early pre-alpha, not for production.** Its cryptography and TLS are unaudited, and there is no backward compatibility before 1.0.
 
 Emerald is the THOX-branded engineering experience built on the [Blood programming language](https://github.com/anomalyco/blood). It brings application creation, modernization, verification, and coordinated agent work into one deliberate workflow while preserving the upstream compiler, language, license, and technical provenance.
 
@@ -24,21 +34,52 @@ Emerald is more than a color treatment. Its product experience follows THOX Expe
 | **Resume** | Continue from a durable handoff that identifies decisions, commits, test results, blockers, and the next owner. |
 | **Verify** | Keep implementation, testing, review, merge, deployment, and acceptance as separate states. |
 
+<img src="docs/previews/web-template.png" alt="The web template: a name field, a green Greet button and the API's answer" width="640">
+
+*The `web` template, as `emerald new` creates it.*
+
 ## Quick start
 
-**One entry point:** `/emerald`.
+On macOS 15+ (Apple silicon) or Linux (x86-64 or arm64), with Clang 16+ and Git installed:
 
-1. Install the upstream Blood toolchain using the instructions in the [upstream setup section](#upstream-blood-language-documentation).
-2. From this repository, load the plugin in a compatible Claude Code session:
+```sh
+git clone --depth 1 https://github.com/ttracx/emerald && cd emerald
+sh tools/install/install.sh --version 0.0.26
+export PATH="$HOME/.blood/bin:$PATH"
+blood build emerald.main -o "$HOME/.blood/bin/emerald"
+emerald doctor
+```
 
-   ```sh
-   claude --plugin-dir ./plugins/emerald-engineering
-   ```
+Then make something, outside the clone:
 
-3. Invoke `/emerald` and describe the outcome. The lead skill routes the work to Create, Convert, or Resume.
-4. For language/compiler work, follow the upstream `skills/blood/SKILL.md`, `docs/style.md`, and `docs/invariants.md` requirements.
+```sh
+cd ..
+emerald new hello && cd hello
+emerald test
+emerald run -- ada
+```
 
-The compiler executable remains `blood`. An `emerald` CLI alias or rename has **not** been implemented. Plugin loading and compiler tests must be run in a compatible local environment before this workflow can be considered runtime-verified.
+The [quick start guide](docs/QUICKSTART.md) covers web apps, conversions and Windows.
+
+**With a coding agent, one entry point:** `/emerald`. Describe the outcome, and the lead skill routes it to Create, Convert or Resume. In Claude Code, add the plugin with:
+
+```text
+/plugin install emerald-engineering --marketplace ttracx/emerald
+```
+
+Any other agent can read [`plugins/emerald-engineering/skills/emerald/SKILL.md`](plugins/emerald-engineering/skills/emerald/SKILL.md).
+
+## The emerald command
+
+| Command | Does |
+|---|---|
+| `emerald new PATH --template cli\|api\|web\|lib` | Creates a project with passing tests and a starter handoff |
+| `emerald convert SRC --out DIR` | Inventories an app, maps its dependencies and writes a port plan. It does not translate code |
+| `emerald handoff [DIR]` | Exits 0 when `.agents/HANDOFF.md` is ready for the next agent |
+| `emerald doctor` | Checks the engine, Clang, Git and `wasm-ld` |
+| `emerald check`, `test`, `run`, `build`, `pkg`, `guide`... | Runs the same verb in the `blood` compiler |
+
+The compiler is still `blood`, source files still end in `.blood`, and settings are still `BLOOD_*`. That keeps Emerald compatible with Blood's compiler releases and packages; the [decision log](docs/emerald/DECISIONS.md) has the reasons.
 
 ## THOX experience and brand
 
@@ -63,7 +104,7 @@ Quiet Precision is applied as a software experience discipline, not as a hardwar
 
 ## Project status
 
-Emerald’s current work establishes repository identity, TXF brand mapping, Quiet Precision product-experience guidance, and the Emerald Engineering plugin foundation. It does not yet establish production readiness.
+The `emerald` command, its four templates, the TXF colours and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64 and Windows are untested, no complete app has been converted yet, and there is no [release](https://github.com/ttracx/emerald/releases). The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
 
 The inherited Blood language is **pre-alpha** and may change incompatibly before 1.0. Its ownership checker has known gaps, and inherited cryptography and TLS are unaudited. Do not use those components as production security guarantees. Review the upstream security and release documentation before adopting the toolchain.
 
@@ -71,13 +112,20 @@ The inherited Blood language is **pre-alpha** and may change incompatibly before
 
 | Path | Purpose |
 |---|---|
-| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Lead, create-app, convert-app, and team-handoff skills |
+| [`apps/emerald/`](apps/emerald/) | The `emerald` command |
+| [`plugins/emerald-engineering/`](plugins/emerald-engineering/) | Lead, create-app, convert-app, and team-handoff skills, plus porter and verifier agents |
+| [`docs/QUICKSTART.md`](docs/QUICKSTART.md), [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing and using `emerald` |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), [`docs/emerald/`](docs/emerald/) | Architecture, upstream syncs, decisions, validation, queue and ecosystem map |
 | [`docs/PRODUCT_EXPERIENCE.md`](docs/PRODUCT_EXPERIENCE.md) | Quiet Precision and TXF software experience requirements |
 | [`docs/brand/TXF.md`](docs/brand/TXF.md) | Emerald brand mapping and token authority |
 | [`docs/reviews/quiet-precision/`](docs/reviews/quiet-precision/) | Source critique and proposed first-run/recovery study |
 | [`docs/EMERALD_ROADMAP.md`](docs/EMERALD_ROADMAP.md) | Phased roadmap and release gates |
 | [`.agents/HANDOFF.md`](.agents/HANDOFF.md) | Durable engineering state and continuation record |
 | [`skills/blood/`](skills/blood/SKILL.md) | Upstream language guidance |
+
+## License
+
+[MIT](LICENSE), as Blood is. [NOTICE.md](NOTICE.md) lists what THOX.ai LLC owns and what comes from others. Blood is Anomaly's project; it does not endorse or support Emerald.
 
 ## Upstream Blood language documentation
 

@@ -744,7 +744,7 @@ priv fn refine_paint(mut s: RefineState, mut cmds: web.Cmds<RefineMsg>) {
     let sock_top: f32 = cy + er + (if er < 12.0 { 1.1 } else { 1.8 }) + pip_len + 1.5
     let pip_top: f32 = moon_top + (sock_top - moon_top) * out_max
     if h > pip_top {
-        if s.kawaii { c.fill_style(KW_PINK_HOT) } else { c.fill_rgba(220u8, 31u8, 58u8, 1.0) }
+        if s.kawaii { c.fill_style(KW_PINK_HOT) } else { c.fill_rgba(5u8, 164u8, 81u8, 1.0) }
         c.fill_rect((pos + 0.5) * cw - 0.75, pip_top, 1.5, h - pip_top)
     }
     let bytes = c.to_vec()

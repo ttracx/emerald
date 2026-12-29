@@ -1,0 +1,163 @@
+/// `emerald handoff`: the pickup file the next agent starts from, and the check that it is ready.
+namespace emerald
+
+/// Where the pickup file lives, from the project root.
+pub const HANDOFF_PATH: str = ".agents/HANDOFF.md"
+
+/// The headings a handoff cannot do without.
+pub const HANDOFF_SECTIONS: [str; 6] = ["Status", "Key files", "Conventions", "Blockers and open questions", "Assignments", "Evidence"]
+
+/// The four fields every assignment row carries after its lane.
+pub const ASSIGNMENT_HEADER: str = "| Lane | Task | Inputs | Exit evidence | Stop |"
+
+/// A handoff for a project nobody has worked on yet. It fails [[handoff_problems]] until the
+/// `FILL` lines are replaced, so an untouched starter can't pass for a finished one.
+pub fn starter_handoff(name: str) -> str { HANDOFF_TEXT.replace("@@NAME@@", name) }
+
+priv const HANDOFF_TEXT: str = r#"# Agent handoff: @@NAME@@
+
+Last verified: FILL (YYYY-MM-DD by who)
+
+## Status
+
+- Done: project scaffolded by `emerald new`
+- In progress: nothing
+- Next: FILL (the first thing the next agent should do)
+
+## Key files
+
+| Path | Role |
+|---|---|
+| `package.blood` | Name, entry point, dependencies and what they may touch |
+| `AGENTS.md` | How to work here |
+
+## Conventions
+
+- Test: `emerald test`
+- Finish: `emerald check && emerald lint && emerald test`
+- Build: `emerald build`
+
+## Blockers and open questions
+
+- None
+
+## Assignments
+
+An assignment is a request, not proof that anyone ran it.
+
+| Lane | Task | Inputs | Exit evidence | Stop |
+|---|---|---|---|---|
+| FILL | FILL | FILL | FILL | FILL |
+
+## Evidence
+
+| Command | Result |
+|---|---|
+| FILL | FILL |
+"#
+
+/// The body of `## title` in `text`, or `None` when the heading is absent.
+priv fn section(text: str, title: str) -> Option<str> {
+    let inside = false
+    let found = false
+    let body = ""
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            inside = line[3..line.len()].trim() == title
+            found = found || inside
+        } else if inside {
+            body.push(line)
+            body.push("\n")
+        }
+    }
+    if found { .Some(body) } else { .None }
+}
+
+/// The cells of a Markdown table row, or nothing for any other line and for the `|---|` rule.
+priv fn cells(line: str) -> Vec<str> {
+    let row = line.trim()
+    if !row.starts_with("|") || !row.ends_with("|") || row.len() < 2 || row.starts_with("|--") || row.starts_with("| --") { return [] }
+    let out: Vec<str> = []
+    let inner = row[1..(row.len() - 1)].clone()
+    for c in inner.split("|") { out.push(c.trim()) }
+    out
+}
+
+/// Whether `s` is `YYYY-MM-DD` in digits.
+priv fn is_date(s: str) -> bool {
+    if s.len() != 10 { return false }
+    for i in 0..10u64 {
+        let b = s.byte(i)
+        if i == 4 || i == 7 { if b != '-' { return false } } else if b < '0' || b > '9' { return false }
+    }
+    true
+}
+
+/// Everything that stops `text` from being a ready handoff for the project at `root`; empty when
+/// the next agent can start.
+pub fn handoff_problems(root: str, text: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    let verified = false
+    let fills: u64 = 0
+    for line in text.lines() {
+        if line.starts_with("Last verified:") {
+            let rest = line["Last verified:".len()..line.len()].trim()
+            verified = rest.len() > 10 && is_date(rest[0..rest.floor_char_boundary(10)].clone())
+        }
+        fills += std.text.count(line, "FILL")
+    }
+    if !verified { out.push("no `Last verified: YYYY-MM-DD by who` line") }
+    if fills > 0 { out.push("$fills FILL markers left to replace") }
+    for title in HANDOFF_SECTIONS {
+        match section(text, title) {
+            .None => out.push("missing section `## $title`")
+            .Some(body) => if body.trim() == "" { out.push("section `## $title` is empty") }
+        }
+    }
+    let files: u64 = 0
+    for line in (section(text, "Key files") ?? "").lines() {
+        let row = cells(line)
+        if row.len() < 2 || row[0] == "Path" { continue }
+        files += 1
+        let path = row[0].replace("`", "")
+        if !(std.sys.Fs.exists(std.path.join(root, path)) ?? false) { out.push("key file `$path` does not exist") }
+    }
+    if files == 0 { out.push("`## Key files` lists no files") }
+    let lanes: u64 = 0
+    let assignments = section(text, "Assignments") ?? ""
+    if !assignments.contains(ASSIGNMENT_HEADER) { out.push("`## Assignments` needs the columns Lane, Task, Inputs, Exit evidence, Stop") }
+    for line in assignments.lines() {
+        let row = cells(line)
+        if row.len() == 0 || row[0] == "Lane" { continue }
+        lanes += 1
+        if row.len() != 5 || row.any({ c => c == "" }) { out.push("assignment `${row[0]}` does not fill all five columns") }
+    }
+    if lanes == 0 { out.push("`## Assignments` names no lane") }
+    out
+}
+
+/// `emerald handoff [DIR] [--write]`: exit `0` when the pickup file is ready, `1` when it isn't.
+pub fn cmd_handoff(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    let p = parse_flags("handoff", args, [], ["write"])?
+    let root = one_operand("handoff", p, .Some("."))?
+    let path = std.path.join(root, HANDOFF_PATH)
+    if p.switches.contains("write") {
+        if std.sys.Fs.exists(path)? { fail Fault.Failed { message: "handoff: $path already exists; edit it instead" } }
+        let name = if root == "." { "this project" } else { root.clone() }
+        std.sys.Fs.make_dir_all(std.path.join(root, ".agents"))?
+        std.sys.write_text(path, starter_handoff(name))?
+        std.sys.Stdio.write_out("wrote $path; replace every FILL, then run `emerald handoff $root`\n")?
+        return 0
+    }
+    if !std.sys.Fs.exists(path)? { fail Fault.Failed { message: "handoff: $path not found; `emerald handoff $root --write` starts one" } }
+    let text = std.sys.Fs.read_text(path) catch { std.Malformed { .. } => fail Fault.Failed { message: "handoff: $path is not UTF-8" }, _ => ? }
+    let problems = handoff_problems(root, text)
+    if problems.len() == 0 {
+        std.sys.Stdio.write_out("ready: $path\n")?
+        return 0
+    }
+    let report = "not ready: $path\n"
+    for x in problems { report.push("  - $x\n") }
+    std.sys.Stdio.write_out(report)?
+    1
+}

@@ -605,15 +605,15 @@ priv fn ch_bg(pal: ChPalette, a: f32) -> ui.Color {
     ui.terminal.srgb_to_ui(pal.bg, a)
 }
 
-/// Signature crimson for carets, unread dots, active navigation icons, focus ticks, and progress.
+/// TXF emerald for carets, unread dots, active navigation icons, focus ticks, and progress.
 priv fn ch_accent(pal: ChPalette, a: f32) -> ui.Color {
-    ch_tone(pal, 0xF0525F, 0xC41E3A).with_alpha(a)
+    ch_tone(pal, 0x37C77A, 0x047C3D).with_alpha(a)
 }
 
-/// Velvety garnet for filled active controls (switches and slider tracks); clears 3:1 vs dark cards
+/// TXF action green for filled active controls (switches and slider tracks); clears 3:1 vs dark cards
 /// and 4.5:1 vs white.
 priv fn ch_accent_fill(pal: ChPalette) -> ui.Color {
-    ch_tone(pal, 0xCB4050, 0xC42B3E)
+    ch_tone(pal, 0x047C3D, 0x047C3D)
 }
 
 priv fn ch_white(a: f32) -> ui.Color {

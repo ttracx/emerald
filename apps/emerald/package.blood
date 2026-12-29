@@ -1,0 +1,10 @@
+/// `emerald`: the THOX.ai front door to the Blood toolchain. It scaffolds TXF-branded projects,
+/// plans conversions of existing apps, checks agent handoffs, and hands every other verb to
+/// `blood`. `std` only, so one `blood build emerald.main` installs it.
+Package {
+    name: "emerald"
+    src: "."
+    entry: "emerald.main"
+    // `std.sys.exec_replace` hands the terminal to the engine; no symbol of our own.
+    ffi: Ffi {}
+}

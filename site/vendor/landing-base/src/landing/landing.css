@@ -64,7 +64,7 @@ html:has(.blood-sheet), body:has(.blood-sheet) {
   --bs-text: "OpenMono Kinky", "OpenMono Kinky Fallback", "Open Mono", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --bs-wordmark: "Anton", Impact, "Arial Narrow Bold", sans-serif;
   --bs-ground: #0a0a0a;
-  --bs-red: #dc1f3a;
+  --bs-red: #05a451;
   --bs-cap: 48px;
   --bs-s1: 8px;
   --bs-s2: 16px;
@@ -251,7 +251,7 @@ html:has(.blood-sheet), body:has(.blood-sheet) {
   height: 100%; flex: none;
   background:
     repeating-linear-gradient(135deg, rgba(10,10,10,0.22) 0px, rgba(10,10,10,0.22) 1px, transparent 1px, transparent 3px),
-    linear-gradient(90deg, #b8162e 0%, #dc1f3a 78%, #e8324c 100%);
+    linear-gradient(90deg, #047c3d 0%, #05a451 78%, #37c77a 100%);
 }
 .bs-fb-loss { background: repeating-linear-gradient(-45deg, #454545, #454545 2px, #161616 2px, #161616 5px); }
 .bs-fb-void {
@@ -2052,7 +2052,7 @@ html[data-hemo-mode="1"] .bs-corner-rule { height: 14px; width: 2px; border-radi
    No shape is added to the sheet. The crimson already printed on it takes the beat, and the bars
    of the chart take theirs in their own shader (BenchCharts' VoidBarsCanvas).
    ================================================================================================== */
-html[data-groove="1"] { --bs-kick-ink: #e8324c; }
+html[data-groove="1"] { --bs-kick-ink: #37c77a; }
 html[data-groove="2"] { --bs-kick-ink: #f4475f; }
 
 /* The speaker takes the drop's crimson on the beat. Under it, the tempo: a dot and a number
@@ -2136,7 +2136,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   right: 0;
   bottom: -0.7rem;
   height: 2px;
-  background: #dc1f3a;
+  background: #05a451;
 }
 .cl-count {
   font-variant-numeric: tabular-nums;
@@ -2174,9 +2174,9 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   font-weight: 600;
   font-size: 0.92rem;
 }
-.cl-tool:hover { color: #dc1f3a; }
+.cl-tool:hover { color: #05a451; }
 .cl-ver {
-  color: #dc1f3a;
+  color: #05a451;
   font-size: 0.88rem;
   font-weight: 600;
 }
@@ -2184,7 +2184,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   font-size: 0.66rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  background: #dc1f3a;
+  background: #05a451;
   color: #0a0a0a;
   padding: 0.08rem 0.36rem;
   font-weight: 700;
@@ -2209,7 +2209,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   color: rgba(255, 255, 255, 0.62);
   text-decoration: none;
 }
-.cl-links a:hover { color: #dc1f3a; }
+.cl-links a:hover { color: #05a451; }
 .cl-headline {
   margin: 0 0 0.95rem;
   font-size: 0.93rem;
@@ -2239,7 +2239,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   padding-top: 0.18rem;
   color: rgba(255, 255, 255, 0.45);
 }
-.cl-kind-faster { color: #dc1f3a; }
+.cl-kind-faster { color: #05a451; }
 .cl-kind-added { color: rgba(244, 242, 238, 0.78); }
 .cl-upgrade {
   margin-top: 1.15rem;
@@ -2262,7 +2262,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   color: rgba(255, 255, 255, 0.42);
   cursor: pointer;
 }
-.cl-upgrade-tabs button[aria-selected="true"] { color: #dc1f3a; }
+.cl-upgrade-tabs button[aria-selected="true"] { color: #05a451; }
 .cl-upgrade-cmd {
   display: inline-flex;
   align-items: center;
@@ -2278,7 +2278,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   max-width: 100%;
 }
 .cl-upgrade-cmd:hover { color: #ffffff; }
-.cl-prompt { color: #dc1f3a; user-select: none; }
+.cl-prompt { color: #05a451; user-select: none; }
 .cl-cmd-text { overflow-wrap: anywhere; }
 
 /* Compact per-tool release-notes band */
@@ -2300,7 +2300,7 @@ html[data-groove="2"] .rd-tab-bar:nth-child(7) .rd-ink-bar { animation-delay: 13
   color: rgba(255, 255, 255, 0.68);
   text-decoration: none;
 }
-.rn-foot a:hover { color: #dc1f3a; }
+.rn-foot a:hover { color: #05a451; }
 
 @media (max-width: 720px) {
   .cl-entry { grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
