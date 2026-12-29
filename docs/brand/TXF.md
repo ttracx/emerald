@@ -2,11 +2,13 @@
 
 ## Source of truth
 
-Emerald follows THOX TXF 5.0. The canonical machine-readable source is https://github.com/Thox-ai/thox-nicec0re-txf/blob/main/design/txf-tokens.json. The consolidated identity and asset catalog lives in https://github.com/ttracx/thox-brand-design-system.
+Emerald follows the current normative THOX TXF 5.1 contracts. The canonical machine-readable color/font token pack currently identifies itself as TXF 5.0 (pack version 0.2.0): https://github.com/Thox-ai/thox-nicec0re-txf/blob/main/design/txf-tokens.json. Do not infer that the token-pack metadata version overrides the current normative TXF specification. The current experience standard is https://github.com/ttracx/thox-experience-fabric/blob/main/standards/txf-5-specification.md (TXF 5.1). The Quiet Precision design foundation is https://github.com/ttracx/thox-experience-fabric/blob/main/docs/txf-5/quiet-precision/Design-Foundation.md. The consolidated identity and asset catalog lives in https://github.com/ttracx/thox-brand-design-system.
 
 Do not treat this document as an independent token source. When the canonical TXF token file changes, update this mapping and any generated Emerald theme artifacts in the same reviewed change.
 
 ## Brand lock
+
+**Normative experience standard:** TXF 5.1. **Token pack metadata:** TXF 5.0, pack 0.2.0. The values below are retained from the current token pack; any semantic or component-level adoption must follow TXF 5.1 and its shared accessibility, interaction, information-architecture, and response-quality contracts.
 
 - Primary brand green: #05A451.
 - Dark interactive accent and focus: #37C77A.
