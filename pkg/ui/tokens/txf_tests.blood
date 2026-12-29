@@ -45,6 +45,37 @@ test "brand accent and semantic status roles remain distinct" {
     assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Success, dark) != ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark)
 }
 
+test "a status label meets AA on its own tint in both modes" {
+    for mode in [ui.tokens.txf.Mode.Dark, ui.tokens.txf.Mode.Light] {
+        for status in [
+            ui.tokens.txf.Status.Neutral, ui.tokens.txf.Status.Ready, ui.tokens.txf.Status.Working,
+            ui.tokens.txf.Status.Blocked, ui.tokens.txf.Status.Warning, ui.tokens.txf.Status.Error,
+            ui.tokens.txf.Status.Info,
+        ] {
+            let ink = ui.tokens.txf.status_ink(status, mode)
+            for percent in [8u32, 10u32, 13u32] {
+                assert contrast(ink, ui.tokens.txf.tint(ink, mode, percent)) >= 4.5
+            }
+        }
+    }
+}
+
+test "a destructive label meets AA at rest, under the pointer and pressed" {
+    for mode in [ui.tokens.txf.Mode.Dark, ui.tokens.txf.Mode.Light] {
+        let danger = ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode)
+        for percent in [8u32, 12u32, 16u32] {
+            assert contrast(danger, ui.tokens.txf.tint(danger, mode, percent)) >= 4.5
+        }
+    }
+}
+
+test "a tint stays between its surface and its ink" {
+    let dark = ui.tokens.txf.Mode.Dark
+    assert ui.tokens.txf.tint(0xffffffu32, dark, 0u32) == ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, dark)
+    assert ui.tokens.txf.tint(0x34d399u32, dark, 100u32) == 0x34d399u32
+    assert ui.tokens.txf.tint(0x34d399u32, dark, 900u32) == 0x34d399u32
+}
+
 test "semantic text and status inks meet AA on their base surfaces" {
     let dark = ui.tokens.txf.Mode.Dark
     let light = ui.tokens.txf.Mode.Light

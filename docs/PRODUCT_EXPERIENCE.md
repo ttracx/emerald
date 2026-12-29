@@ -73,7 +73,7 @@ Do not erase failed attempts from the record. Do not silently retry destructive 
 
 Use the canonical tokens referenced in [TXF brand mapping](brand/TXF.md) and the [Emerald component profile](brand/EMERALD-TXF-QUIET-PRECISION.md). Do not invent a parallel Emerald palette.
 
-Reusable software components live in `pkg/ui/kit/txf.blood`; semantic token roles live in `pkg/ui/tokens/txf.blood`. The current primitives cover verb-led actions, explicit workflow status, quiet surfaces, callouts, separators, and recovery panels. Use the [component API reference](brand/TXF-COMPONENTS.md) rather than reimplementing those patterns in product screens.
+For web pages, use [TXF Emerald](../thox/txf/README.md). For native windows, reusable components live in `pkg/ui/kit/txf.blood` and semantic token roles in `pkg/ui/tokens/txf.blood`. The current primitives cover verb-led actions, explicit workflow status, quiet surfaces, callouts, separators, and recovery panels. Use the [component API reference](brand/TXF-COMPONENTS.md) rather than reimplementing those patterns in product screens.
 
 - Keep surfaces neutral and readable. Use Emerald green for primary actions and selected states, not as a universal success color.
 - Use semantic status colors only for their defined meaning. Pair color with text, iconography, or shape so state is not color-only.

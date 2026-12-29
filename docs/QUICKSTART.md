@@ -5,7 +5,7 @@
 You need Git and Clang 16 or newer. On macOS, `xcode-select --install` provides both.
 
 ```sh
-git clone --depth 1 https://github.com/ttracx/emerald && cd emerald
+git clone --depth 1 --branch emerald-v0.1.0 https://github.com/ttracx/emerald && cd emerald
 sh tools/install/install.sh --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
 blood build emerald.main -o "$HOME/.blood/bin/emerald"

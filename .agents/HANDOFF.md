@@ -46,7 +46,7 @@ Policy: THOX-REPO-001 v1.0
 ## Conventions
 
 - Naming: `Emerald` in prose, `emerald` for the command. Source files stay `.blood`
-- Commit style: `emerald: what changed`, straight to `dev`, no pull request
+- Commit style: `emerald: what changed`, straight to `main`, no pull request
 - Checks run locally. Do not add or rely on GitHub Actions
 - Test: `blood test apps/emerald/ thox/`
 - Build the agent: `blood build agent.main -o "$HOME/.blood/bin/emerald-agent"`. Check its screen in a real terminal or tmux; `pyte` lacks scroll commands and shows false gaps
@@ -79,7 +79,7 @@ An assignment is a request, not proof that anyone ran it.
 | Lane | Task | Inputs | Exit evidence | Stop |
 |---|---|---|---|---|
 | Claude | Port one real app with the `emerald-convert-app` skill | An app Tommy names, `docs/USER_GUIDE.md` | Commit, fixtures matched out of total | A `review` dependency has no answer |
-| Codex | Sync `dev` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
+| Codex | Sync `main` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
 | Hermes | Run the quick start on macOS | `docs/QUICKSTART.md` | `emerald doctor` output ending in `ready`, macOS version | The installer refuses the checksum |
 | Hermes | Use Emerald Agent on one real task with a model of 14B or more | `thox/agent/README.md` | The task, the model, what it changed, and each place it misled | It asks to run something outside the folder |
 | Codex | Check the gallery in Safari and Firefox with VoiceOver | `blood run gallery.main`, `thox/txf/README.md` | Browser versions, a result per screen, a fix commit for each fault | A fix would change a TXF colour or word |

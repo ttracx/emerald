@@ -18,6 +18,10 @@ priv fn txf_mode(theme: ui.tokens.Theme) -> ui.tokens.txf.Mode {
     }
 }
 
+priv fn txf_tint(ink: u32, mode: ui.tokens.txf.Mode, percent: u32) -> ui.Color {
+    txf_color(ui.tokens.txf.tint(ink, mode, percent))
+}
+
 priv fn txf_status_ink(status: TxfStatus, mode: ui.tokens.txf.Mode) -> u32 {
     match status {
         TxfStatus.Neutral => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Neutral, mode)
@@ -40,12 +44,13 @@ pub fn txf_button<Msg>(
     let on_brand = txf_color(ui.tokens.txf.on_brand(mode))
     let text = txf_color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Primary, mode))
     let raised = txf_color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Elevated, mode))
-    let danger = txf_color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode))
+    let danger_ink = ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode)
+    let danger = txf_color(danger_ink)
     let bg = match kind {
         TxfButtonKind.Primary => accent
         TxfButtonKind.Secondary => raised
         TxfButtonKind.Quiet => ui.Color.clear()
-        TxfButtonKind.Destructive => ui.Color.over_srgb(raised, danger, 0.14)
+        TxfButtonKind.Destructive => txf_tint(danger_ink, mode, 8u32)
     }
     let fg = match kind {
         TxfButtonKind.Primary => on_brand
@@ -58,8 +63,10 @@ pub fn txf_button<Msg>(
         _ => ui.Color.clear()
     }
     let focus = txf_color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Focus, mode))
-    let hover_bg = ui.Color.over_srgb(bg, fg, 0.07)
-    let pressed_bg = ui.Color.over_srgb(bg, fg, 0.14)
+    // A quiet button has no fill of its own, so its states tint the base surface.
+    let state_bg = if kind is TxfButtonKind.Quiet { txf_color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, mode)) } else { bg }
+    let hover_bg = if kind is TxfButtonKind.Destructive { txf_tint(danger_ink, mode, 12u32) } else { ui.Color.over_srgb(state_bg, fg, 0.07) }
+    let pressed_bg = if kind is TxfButtonKind.Destructive { txf_tint(danger_ink, mode, 16u32) } else { ui.Color.over_srgb(state_bg, fg, 0.14) }
     let id = v.scope_id().child(key)
     let st = v.style(ui.Style {
         bg: .Some(bg),
@@ -86,9 +93,10 @@ pub fn txf_button<Msg>(
 /// Text-labelled workflow state. Colour is never the sole status cue.
 pub fn txf_status_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, status: TxfStatus, theme: ui.tokens.Theme) {
     let mode = txf_mode(theme)
-    let ink = txf_color(txf_status_ink(status, mode))
+    let status_ink = txf_status_ink(status, mode)
+    let ink = txf_color(status_ink)
     let st = v.style(ui.Style {
-        bg: .Some(ink.with_alpha(0.13)), border_w: 1.0,
+        bg: .Some(txf_tint(status_ink, mode, 13u32)), border_w: 1.0,
         border: .Some(ink.with_alpha(0.28)), radius: 4.0,
         pad: ui.Insets.xy(7.0, 3.0),
     })
@@ -120,10 +128,10 @@ pub fn txf_callout<Msg>(
     mut v: ui.View<Msg>, key: str, label: str, message: str, status: TxfStatus, theme: ui.tokens.Theme,
 ) {
     let mode = txf_mode(theme)
-    let ink = txf_color(txf_status_ink(status, mode))
-    let surface = txf_color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, mode))
+    let status_ink = txf_status_ink(status, mode)
+    let ink = txf_color(status_ink)
     let st = v.style(ui.Style {
-        bg: .Some(ui.Color.over_srgb(surface, ink, 0.10)), border_w: 1.0,
+        bg: .Some(txf_tint(status_ink, mode, 10u32)), border_w: 1.0,
         border: .Some(ink.with_alpha(0.38)), radius: 6.0, pad: ui.Insets.xy(12.0, 10.0),
     })
     v.col(key, ui.Box { h: .Hug, gap: 3.0, style: st }, |mut v| {
@@ -159,12 +167,12 @@ pub fn txf_recovery<Msg>(
     move on_action: Option<Msg>,
 ) {
     let mode = txf_mode(theme)
-    let danger = txf_color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode))
+    let danger_ink = ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode)
+    let danger = txf_color(danger_ink)
     let primary = txf_color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Primary, mode))
     let secondary = txf_color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Secondary, mode))
-    let base = txf_color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, mode))
     let st = v.style(ui.Style {
-        bg: .Some(ui.Color.over_srgb(base, danger, 0.08)),
+        bg: .Some(txf_tint(danger_ink, mode, 8u32)),
         border_w: 1.0, border: .Some(danger.with_alpha(0.42)),
         radius: 8.0, pad: ui.Insets.all(14.0),
     })

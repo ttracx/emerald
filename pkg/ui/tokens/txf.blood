@@ -56,6 +56,21 @@ pub fn status_ink(status: Status, mode: Mode) -> u32 {
     }
 }
 
+/// `ink` mixed into the base surface, `percent` parts in 100 of each 8-bit sRGB channel. Use it as an
+/// opaque fill behind text in the same ink: a translucent fill is mixed in linear light, which is
+/// brighter, and small text on it falls below 4.5:1 in the dark mode.
+pub fn tint(ink: u32, mode: Mode, percent: u32) -> u32 {
+    let p = if percent > 100u32 { 100u32 } else { percent }
+    let base = surface(Surface.Base, mode)
+    let out = 0u32
+    for shift in [16u32, 8u32, 0u32] {
+        let a = (base >> shift) & 255u32
+        let b = (ink >> shift) & 255u32
+        out = out | (((a * (100u32 - p) + b * p + 50u32) / 100u32) << shift)
+    }
+    out
+}
+
 /// Accessible foreground for the brand-filled primary action.
 pub fn on_brand(mode: Mode) -> u32 {
     match mode {

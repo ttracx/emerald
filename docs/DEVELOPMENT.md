@@ -65,6 +65,7 @@ These are the only Blood files Emerald edits. Expect merge conflicts here and no
 | `pkg/ui/view.blood`, `pkg/ui/gpu/encode.blood` | Accent `#05A451` dark and `#047C3D` light; dark text `#FAFAFA` |
 | `pkg/ui/kit/button.blood`, `pkg/ui/kit/badge.blood` | Dark label on the green button; green badge text |
 | `pkg/ui/tokens/theme.blood` | Terminal accent |
+| `pkg/ui/kit/txf.blood`, `pkg/ui/tokens/txf.blood`, `pkg/ui/tokens/txf_tests.blood`, `pkg/ui/examples/txf_quiet_precision.blood` | New files: TXF components for native windows |
 | `pkg/ui/terminal/render.blood`, `apps/bterm/chrome.blood` | Terminal app accent. Destructive buttons stay red |
 | `compiler/diag/render/human.blood` | Engine accent and syntax colours. Errors stay red |
 | `bench/everyday/todobackend/main.blood` | Sample app accent |
@@ -85,7 +86,7 @@ When Blood publishes a new version, change `0.0.26` in `README.md`, `docs/QUICKS
 
 ## Commits
 
-Commit straight to `dev` with the prefix `emerald:`. Checks run on your machine; Blood's workflows in `.github/` are kept only to make merges easy. Add `[skip ci]` if Actions are ever switched on.
+Commit straight to `main` with the prefix `emerald:`. Checks run on your machine; Blood's workflows in `.github/` are kept only to make merges easy. Add `[skip ci]` if Actions are ever switched on.
 
 ## README graphics
 

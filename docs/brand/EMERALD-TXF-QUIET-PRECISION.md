@@ -39,6 +39,8 @@ All components accept a theme and semantic roles. Product code should not hard-c
 - Brand fill: #05A451 dark, #047C3D light. Focus accent: #37C77A dark, #047C3D light.
 - Link, visited, warning, danger, info, success, MagStack and hosted states have separate semantic roles.
 
+Status chips, callouts, the recovery panel and destructive buttons fill with `ui.tokens.txf.tint`, an opaque mix with the base surface. A translucent fill of the same strength left small text below 4.5:1 in the dark theme.
+
 Brand green is not a universal success color. Warning, error, blocked, and destructive states retain their own meanings.
 
 ## Seven Quiet Precision principles in software

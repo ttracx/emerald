@@ -8,7 +8,7 @@
 </a>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-05A451)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/ttracx/emerald/dev?color=05A451)](https://github.com/ttracx/emerald/commits/dev)
+[![Last commit](https://img.shields.io/github/last-commit/ttracx/emerald/main?color=05A451)](https://github.com/ttracx/emerald/commits/main)
 [![THOX.ai](https://img.shields.io/badge/THOX.ai-05A451)](https://thox.ai)
 [![TXF 5.1](https://img.shields.io/badge/TXF-5.1-05A451)](docs/brand/TXF.md)
 [![Blood engine 0.0.26](https://img.shields.io/badge/Blood%20engine-0.0.26-3F3F46)](https://github.com/anomalyco/blood)
@@ -33,7 +33,7 @@ Emerald helps people and coding agents build command-line tools, JSON APIs and w
 On macOS 15+ (Apple silicon) or Linux (x86-64 or arm64), with Clang 16+ and Git installed:
 
 ```sh
-git clone --depth 1 https://github.com/ttracx/emerald && cd emerald
+git clone --depth 1 --branch emerald-v0.1.0 https://github.com/ttracx/emerald && cd emerald
 sh tools/install/install.sh --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
 blood build emerald.main -o "$HOME/.blood/bin/emerald"
@@ -87,7 +87,7 @@ emerald new my-app --template txf     # start an app that uses them
 blood run gallery.main                # see them all, from this repository
 ```
 
-The [component guide](thox/txf/README.md) lists each one and how it differs from TXF 5.1. For colours, type and marks, read the [brand mapping](docs/brand/TXF.md) and [product experience standard](docs/PRODUCT_EXPERIENCE.md).
+The [component guide](thox/txf/README.md) lists each one and how it differs from TXF 5.1. For native windows there is a smaller set of [TXF components on Blood's UI toolkit](docs/brand/TXF-COMPONENTS.md). For colours, type and marks, read the [brand mapping](docs/brand/TXF.md) and [product experience standard](docs/PRODUCT_EXPERIENCE.md).
 
 ## Emerald Agent
 
@@ -139,7 +139,7 @@ flowchart LR
 
 ## Project status
 
-The `emerald` command, its five templates, TXF Emerald, Emerald Agent and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64, Windows, Safari, Firefox and screen readers are untested, and no complete app has been converted yet. The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
+The `emerald` command, its five templates, TXF Emerald, Emerald Agent and the plugin are tested on Linux x86-64 and an Apple silicon Mac. Linux arm64, Windows, Safari, Firefox and screen readers are untested, and no complete app has been converted yet. The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
 
 The Blood language's ownership checker has known gaps. Read [its security notes](.github/SECURITY.md) before relying on it.
 
@@ -166,7 +166,7 @@ The Blood language's ownership checker has known gaps. Read [its security notes]
 | [Decisions](docs/emerald/DECISIONS.md), [validation](docs/emerald/VALIDATION.md), [queue](docs/emerald/QUEUE.md), [ecosystem map](docs/emerald/ecosystem_map.md) | Why it is this way, what was tested, what's next and what it connects to |
 | [Quiet Precision reviews](docs/reviews/quiet-precision/) | Design critique and a proposed first-run study |
 
-**Releases:** none yet. They will appear on the [releases page](https://github.com/ttracx/emerald/releases).
+**Releases:** [0.1.0 developer release](https://github.com/ttracx/emerald/releases/tag/emerald-v0.1.0), with programs for Linux x86-64 and Apple silicon Macs.
 
 **Agents picking up work:** start at [`.agents/HANDOFF.md`](.agents/HANDOFF.md).
 
