@@ -297,7 +297,7 @@ pub fn cmd_convert(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails 
     if !std.sys.Fs.exists(src)? { fail Fault.Failed { message: "convert: $src does not exist" } }
     let kind = std.sys.Fs.lstat(src)?.kind
     if !(kind is .Dir) { fail Fault.Failed { message: "convert: $src is not a directory" } }
-    let name = package_name(p.options.lookup("name") ?? src)?
+    let name = package_name(p.options.lookup("name") ?? std.sys.Fs.resolve(src)?)?
     let out = p.options.lookup("out") ?? "$name-emerald"
     let inv = take_inventory(src)?
     let template = suggested_template(inv)
