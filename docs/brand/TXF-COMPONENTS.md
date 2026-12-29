@@ -24,7 +24,7 @@ ui.kit.txf_card(mut v, "details", .Base, theme, 16.0, 10.0) { mut v =>
     v.text("title", "Workspace", ui.StyleId.none())
     ui.kit.txf_divider(mut v, "separator", theme)
     ui.kit.txf_callout(mut v, "next", "NEXT STEP", "Review the result before publishing.", .Info, theme)
-ui.kit.txf_recovery(mut v, "recovery", "Conversion paused", "The source scan could not read one file.", "The source tree is unchanged and the inventory is saved.", "Review the unreadable file, then retry the scan.", "Review file", theme, .Some(.Review))
+    ui.kit.txf_recovery(mut v, "recovery", "Conversion paused", "The source scan could not read one file.", "The source tree is unchanged and the inventory is saved.", "Review the unreadable file, then retry the scan.", "Review file", theme, .Some(.Review))
 }
 ```
 
