@@ -1,0 +1,29 @@
+# Emerald TXF component usage
+
+This is the quick API reference for the consumer-side component package. Read the [software expression specification](./EMERALD-TXF-QUIET-PRECISION.md) for design rules and authority boundaries.
+
+## Import surface
+
+Components are available in namespace ui.kit:
+
+- txf_button
+- txf_status_badge
+- txf_card
+- txf_callout
+- txf_divider
+
+Semantic tokens are available in namespace ui.tokens.txf.
+
+## Example
+
+```blood
+ui.kit.txf_button(mut v, "save", "Save changes", .Primary, theme, false, .Save)
+ui.kit.txf_status_badge(mut v, "state", "Verified", .Ready, theme)
+ui.kit.txf_card(mut v, "details", .Base, theme, 16.0, 10.0) { mut v =>
+    v.text("title", "Workspace", ui.StyleId.none())
+    ui.kit.txf_divider(mut v, "separator", theme)
+    ui.kit.txf_callout(mut v, "next", "NEXT STEP", "Review the result before publishing.", .Info, theme)
+}
+```
+
+The final button argument is the app's message variant. Status labels must be truthful and remain visible without color.
