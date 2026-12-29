@@ -91,7 +91,7 @@ Emerald follows the normative **THOX TXF 5.1** experience standard. The canonica
 - **Typography:** Inter and JetBrains Mono
 - **Expression:** neutral, legible surfaces; restrained green for primary actions and selection; semantic status colors only where their meaning is clear.
 
-Quiet Precision is applied as a software experience discipline, not as a hardware styling preset. Start with the user’s task, show only supportable state, preserve a clear recovery path, and change visual expression only when it improves recognition or use. Read the [product experience standard](docs/PRODUCT_EXPERIENCE.md) and [TXF mapping](docs/brand/TXF.md).
+Quiet Precision is applied as a software experience discipline, not as a hardware styling preset. Start with the user’s task, show only supportable state, preserve a clear recovery path, and change visual expression only when it improves recognition or use. Read the [product experience standard](docs/PRODUCT_EXPERIENCE.md), [TXF mapping](docs/brand/TXF.md), and the [reusable TXF component system](docs/brand/EMERALD-TXF-QUIET-PRECISION.md).
 
 ## Engineering principles
 
@@ -104,7 +104,7 @@ Quiet Precision is applied as a software experience discipline, not as a hardwar
 
 ## Project status
 
-The `emerald` command, its four templates, the TXF colours and the plugin are implemented and tested on Linux x86-64. macOS, Linux arm64 and Windows are untested, no complete app has been converted yet, and there is no [release](https://github.com/ttracx/emerald/releases). The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
+The `emerald` command, its four templates, the TXF color foundation and the plugin are implemented and tested on Linux x86-64. The new reusable TXF component profile is authored but still needs compiler, native runtime, accessibility, and interaction validation. macOS, Linux arm64 and Windows are untested, no complete app has been converted yet, and there is no [release](https://github.com/ttracx/emerald/releases). The [validation report](docs/emerald/VALIDATION.md) lists what was and wasn't run.
 
 The inherited Blood language is **pre-alpha** and may change incompatibly before 1.0. Its ownership checker has known gaps, and inherited cryptography and TLS are unaudited. Do not use those components as production security guarantees. Review the upstream security and release documentation before adopting the toolchain.
 
@@ -118,6 +118,8 @@ The inherited Blood language is **pre-alpha** and may change incompatibly before
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), [`docs/emerald/`](docs/emerald/) | Architecture, upstream syncs, decisions, validation, queue and ecosystem map |
 | [`docs/PRODUCT_EXPERIENCE.md`](docs/PRODUCT_EXPERIENCE.md) | Quiet Precision and TXF software experience requirements |
 | [`docs/brand/TXF.md`](docs/brand/TXF.md) | Emerald brand mapping and token authority |
+| [`docs/brand/EMERALD-TXF-QUIET-PRECISION.md`](docs/brand/EMERALD-TXF-QUIET-PRECISION.md), [`docs/brand/TXF-COMPONENTS.md`](docs/brand/TXF-COMPONENTS.md) | Software-specific TXF profile and reusable UI component API |
+| [`pkg/ui/kit/txf.blood`](pkg/ui/kit/txf.blood), [`pkg/ui/tokens/txf.blood`](pkg/ui/tokens/txf.blood) | Reusable TXF components and semantic tokens |
 | [`docs/reviews/quiet-precision/`](docs/reviews/quiet-precision/) | Source critique and proposed first-run/recovery study |
 | [`docs/EMERALD_ROADMAP.md`](docs/EMERALD_ROADMAP.md) | Phased roadmap and release gates |
 | [`.agents/HANDOFF.md`](.agents/HANDOFF.md) | Durable engineering state and continuation record |
