@@ -34,6 +34,13 @@ The experience must preserve upstream Blood semantics and contribution constrain
 
 **Direction:** Make the root Emerald skill the default entry point. It should create or update a durable handoff, route only when needed, and return a single next action. Each specialist skill should return the same structured evidence contract.
 
+## Controlled TXF sources checked
+
+- Normative specification: TXF 5.1, current file SHA `8e33b6901d00abda91b85ed25c70b5762592651b` in `ttracx/thox-experience-fabric/standards/txf-5-specification.md`.
+- Quiet Precision foundation: R02, 1 December 2026, file SHA `6205a357ddee0b76ab9acb976e8f6a1ed549cd6d`.
+- Canonical token pack: `design/txf-tokens.json`, file SHA `e9fa1158781240a3f2b6ee26d32e266a9992292a`; its embedded `designSystem` metadata remains `TXF 5.0`. This is explicitly distinct from the normative TXF 5.1 experience standard.
+- The recommendation applies the seven review principles and restraint/recovery expectations to Emerald's software experience. No device-specific hardware token or finish claim is transferred to software.
+
 ## Quiet Precision principles applied
 
 1. **Start with a verb:** Create an app, Convert an app, and Resume a project should be the first task choices.
