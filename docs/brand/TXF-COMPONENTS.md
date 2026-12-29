@@ -2,6 +2,12 @@
 
 This is the quick API reference for the consumer-side component package. Read the [software expression specification](./EMERALD-TXF-QUIET-PRECISION.md) for design rules and authority boundaries.
 
+| Dark | Light |
+|---|---|
+| ![The component example in the dark theme: a status chip, a callout, a recovery panel and three kinds of button](../previews/native-txf-dark.png) | ![The same example in the light theme](../previews/native-txf-light.png) |
+
+*Drawn on a Mac from `pkg/ui/examples/txf_quiet_precision.blood`. Sample text.*
+
 ## Import surface
 
 Components are available in namespace ui.kit:
