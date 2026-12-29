@@ -1,0 +1,59 @@
+# Emerald roadmap
+
+## Direction
+
+Turn the existing Blood fork into a THOX TXF-native engineering platform with reliable native/WebAssembly foundations and agentic application delivery workflows.
+
+## Phase 0: fork baseline and identity
+
+- [x] Existing fork at ttracx/emerald, default branch dev.
+- [x] Preserve upstream compiler, language, and MIT license baseline.
+- [x] Define TXF 5.0 brand mapping.
+- [x] Add Emerald engineering plugin and agent handoff contracts.
+- [ ] Apply reviewed TXF marks and theme tokens across the full site, editor assets, docs, and distributable UI.
+- [ ] Add brand regression checks to CI.
+
+## Phase 1: developer experience
+
+- [ ] Define Emerald CLI branding and command migration. Current executable and package identity remain upstream blood; do not document emerald as available until implemented and tested.
+- [ ] Add first-run environment doctor and toolchain diagnostics.
+- [ ] Add reproducible install/update/uninstall flows with checksums and rollback.
+- [ ] Publish versioned language and toolchain compatibility guidance.
+
+## Phase 2: application engineering
+
+- [ ] New-app templates with explicit target, UI, storage, networking, and deployment decisions.
+- [ ] Native desktop and WebAssembly starter applications.
+- [ ] Project architecture and dependency inventory reports.
+- [ ] Standardized test, accessibility, performance, privacy, and security gates.
+- [ ] Generated architecture decisions, test plans, release notes, and operator handoffs.
+
+## Phase 3: conversion and modernization
+
+- [ ] Source inventory and behavior baseline for existing applications.
+- [ ] Framework/runtime compatibility matrix.
+- [ ] Incremental strangler migration plan and rollback points.
+- [ ] API/data contract parity tests and golden workflow tests.
+- [ ] Side-by-side performance and accessibility validation.
+- [ ] Cutover only after explicit acceptance of parity and operational readiness.
+
+## Phase 4: agent team runtime integrations
+
+- [ ] Claude Code plugin packaging and installation validation.
+- [ ] Generic Agent Skills packaging.
+- [ ] Additional adapters for supported agent runtimes.
+- [ ] Agent assignment/ownership manifest and machine-readable handoff records.
+- [ ] Automated evidence collection and reviewer gates.
+- [ ] CI workflows for skill lint, plugin manifest validation, and example project smoke tests.
+
+## Release gates
+
+A release requires reproducible build/install evidence, passing compiler/package/application tests, security review of trust boundaries and dependencies, accessibility and brand checks, documented target support and known limitations, migration/rollback guidance, independent review, and explicit product acceptance.
+
+## Current verified limitations
+
+- The inherited language is pre-alpha and may break compatibility before 1.0.
+- The inherited ownership checker has known gaps.
+- Inherited cryptography and TLS are unaudited.
+- The executable/package naming still uses Blood.
+- Unchecked roadmap items are not represented as implemented.
