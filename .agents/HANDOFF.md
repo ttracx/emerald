@@ -1,13 +1,14 @@
 # Agent handoff: Emerald
 
-Last verified: 2026-12-28 by Claude
+Last verified: 2026-12-28 by Claude; TXF component branch updated 2026-12-28
 Policy: THOX-REPO-001 v1.0
 
 ## Status
 
 - Done: `emerald` 0.1.0 (new, convert, handoff, doctor), TXF colours in the UI kit, terminal tokens and engine output, logo and icons, one plugin with four skills and two agents, docs. The workstreams of PR #2 (brand mapping, product experience, plugin) are merged into this
-- In progress: nothing
-- Next: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with its fixtures
+- In progress: reusable TXF 5.1 Quiet Precision component profile on `feat/txf-quiet-precision-kit`; draft PR #3 is open and unmerged.
+- Next: obtain compiler access, run token tests and component checks, launch the showcase, then complete keyboard/screen-reader and reduced-motion review before requesting PR review.
+- Independent next product task after component validation: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with fixtures.
 
 ## Key files
 
@@ -23,6 +24,12 @@ Policy: THOX-REPO-001 v1.0
 | `compiler/diag/render/human.blood` | Engine output colours |
 | `docs/brand/TXF.md` | Colour and mark rules, with their TXF sources |
 | `docs/PRODUCT_EXPERIENCE.md` | Quiet Precision requirements for anything a person sees |
+| `pkg/ui/tokens/txf.blood` | Emerald-owned TXF 5.1 semantic color profile, independent of the UI runtime |
+| `pkg/ui/kit/txf.blood` | Reusable action, status, surface, callout, divider and recovery components |
+| `pkg/ui/tokens/txf_tests.blood` | Calculated contrast and semantic-separation regression tests |
+| `pkg/ui/examples/txf_quiet_precision.blood` | Runnable component showcase (not yet runtime-verified) |
+| `docs/brand/EMERALD-TXF-QUIET-PRECISION.md` | Software-specific TXF variant and Quiet Precision component contract |
+| `docs/brand/TXF-COMPONENTS.md` | Component API quick reference |
 | `docs/DEVELOPMENT.md` | Architecture, changed upstream files, sync steps |
 | `docs/emerald/DECISIONS.md` | Why things are the way they are |
 | `docs/emerald/QUEUE.md` | Ordered work after Next |
@@ -38,6 +45,15 @@ Policy: THOX-REPO-001 v1.0
 - For Blood code and the compiler, follow `AGENTS.md`, `skills/blood/SKILL.md`, `docs/style.md` and `docs/invariants.md`
 - One lane per file at a time, each on its own branch or worktree. The lead integrates
 - Never edit upstream files for style. Every changed line is a future merge conflict
+
+## Current TXF component branch
+
+- Branch: `feat/txf-quiet-precision-kit`
+- PR: https://github.com/ttracx/emerald/pull/3 (draft, open, unmerged)
+- Scope: 11 changed files, 25 commits ahead of `dev`, 0 behind at last comparison.
+- Source and documentation were fetched back from GitHub for review. Primary-action foreground contrast was independently calculated at 6.10:1 dark and 5.31:1 light.
+- No Blood compiler, token unit tests, native rendering, keyboard/screen-reader audit, reduced-motion check or participant study has run for this branch. Do not report the component kit as tested or accepted.
+- The THOX workstation tool endpoint returned 429; the connected Desktop Commander account had reached its monthly usage limit. Local verification remains blocked.
 
 ## Blockers and open questions
 
