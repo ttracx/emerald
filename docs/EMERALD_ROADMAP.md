@@ -11,6 +11,9 @@ Turn the existing Blood fork into a THOX TXF-native engineering platform with re
 - [x] Define TXF 5.1 brand mapping and record token-pack metadata separately.
 - [x] Add Emerald engineering plugin and agent handoff contracts.
 - [x] Define Emerald software product-experience requirements from Quiet Precision.
+- [x] Author a reusable TXF 5.1 software token profile and Quiet Precision component kit in `pkg/ui`.
+- [ ] Compile and run the component showcase; verify keyboard, screen-reader, contrast, high-contrast and reduced-motion behavior.
+- [ ] Validate the component kit in a real application and promote reusable learnings through the TXF governance process.
 - [ ] Apply approved THOX identity assets and canonical TXF theme tokens across remaining Emerald-owned site, editor, documentation, and distributable UI surfaces.
 - [ ] Add brand regression checks to CI.
 
