@@ -44,3 +44,21 @@ test "brand accent and semantic status roles remain distinct" {
     assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, dark) == 0xf87171u32
     assert ui.tokens.txf.ink(ui.tokens.txf.Ink.Success, dark) != ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, dark)
 }
+
+test "semantic text and status inks meet AA on their base surfaces" {
+    let dark = ui.tokens.txf.Mode.Dark
+    let light = ui.tokens.txf.Mode.Light
+    let dark_base = ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, dark)
+    let light_base = ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, light)
+    for role in [
+        ui.tokens.txf.Ink.Primary, ui.tokens.txf.Ink.Secondary, ui.tokens.txf.Ink.Brand,
+        ui.tokens.txf.Ink.Focus, ui.tokens.txf.Ink.Link, ui.tokens.txf.Ink.Visited,
+        ui.tokens.txf.Ink.Success, ui.tokens.txf.Ink.Warning, ui.tokens.txf.Ink.Danger,
+        ui.tokens.txf.Ink.Info, ui.tokens.txf.Ink.MagStack, ui.tokens.txf.Ink.Hosted,
+    ] {
+        assert contrast(ui.tokens.txf.ink(role, dark), dark_base) >= 4.5
+        assert contrast(ui.tokens.txf.ink(role, light), light_base) >= 4.5
+    }
+    assert contrast(ui.tokens.txf.ink(ui.tokens.txf.Ink.Muted, dark), dark_base) >= 3.0
+    assert contrast(ui.tokens.txf.ink(ui.tokens.txf.Ink.Muted, light), light_base) >= 3.0
+}
