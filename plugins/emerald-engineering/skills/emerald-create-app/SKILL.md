@@ -48,7 +48,7 @@ For storage, add `sql` and `sql.sqlite` with `emerald pkg add NAME --dry-run`, t
 
 ### Screens with `txf`
 
-The [component list](https://github.com/ttracx/emerald/blob/dev/thox/txf/README.md) and [four finished screens](https://github.com/ttracx/emerald/blob/dev/thox/gallery/pages.blood) are the reference. Copy the nearest screen and change it.
+The [component list](https://github.com/ttracx/emerald/blob/main/thox/txf/README.md) and [four finished screens](https://github.com/ttracx/emerald/blob/main/thox/gallery/pages.blood) are the reference. Copy the nearest screen and change it.
 
 - Say what you know. Use `Route.Unknown` for a place nothing has reported, never `Local`.
 - Give each blocked control its real reason, in words the person can act on.

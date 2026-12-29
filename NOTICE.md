@@ -14,6 +14,7 @@ Copyright (c) 2026 THOX.ai LLC. The code and documents below are released under 
 
 - `apps/emerald/`
 - `thox/`, except the icons described below
+- `pkg/ui/kit/txf.blood`, `pkg/ui/tokens/txf.blood`, `pkg/ui/tokens/txf_tests.blood` and `pkg/ui/examples/txf_quiet_precision.blood`
 - `plugins/emerald-engineering/` and `.claude-plugin/`
 - `docs/emerald/`, `docs/QUICKSTART.md`, `docs/USER_GUIDE.md`, `docs/DEVELOPMENT.md`, `docs/EMERALD_ROADMAP.md`, `docs/PRODUCT_EXPERIENCE.md`, `docs/brand/`, `docs/reviews/`, `docs/previews/`
 - THOX.ai's changes to Blood's files, listed in `docs/DEVELOPMENT.md`

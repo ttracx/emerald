@@ -8,7 +8,9 @@ Policy: THOX-REPO-001 v1.0
 - Done: `emerald` 0.1.0 (new, convert, handoff, doctor), TXF colours in the UI kit, terminal tokens and engine output, logo and icons, one plugin with four skills and two agents, docs. The workstreams of PR #2 (brand mapping, product experience, plugin) are merged into this
 - Done: TXF Emerald in `thox/txf` (components, four themes, page audit), the gallery, and the `txf` template
 - Done: Emerald Agent in `thox/agent`, with standards, approvals and design reviews; `emerald agent`; two more skills and a design reviewer in plugin 0.4.0
-- In progress: draft pull request #3 (branch `feat/txf-quiet-precision-kit`, another lane) adds TXF components for native windows on `pkg/ui`. At `35a6417` it type-checks and the 77 tests in `pkg/ui/tokens/` pass; nobody has looked at it on screen. It conflicts with `dev` in `README.md` and this file. `thox/txf` covers web pages, so the two do not replace each other
+- Done: TXF components for native windows in `pkg/ui/kit/txf.blood`, merged from pull request #3 after a look on a Mac and a contrast fix
+- Done: 0.1.0 developer release, tag `emerald-v0.1.0`, programs for Linux x86-64 and Apple silicon Macs, announced at https://thox.ai/news/emerald
+- In progress: nothing
 - Next: run `emerald convert` on one real THOX app and port it with the `emerald-convert-app` skill, starting with its fixtures
 
 ## Key files
@@ -33,6 +35,12 @@ Policy: THOX-REPO-001 v1.0
 | `compiler/diag/render/human.blood` | Engine output colours |
 | `docs/brand/TXF.md` | Colour and mark rules, with their TXF sources |
 | `docs/PRODUCT_EXPERIENCE.md` | Quiet Precision requirements for anything a person sees |
+| `pkg/ui/tokens/txf.blood` | Emerald-owned TXF 5.1 semantic color profile, independent of the UI runtime |
+| `pkg/ui/kit/txf.blood` | Reusable action, status, surface, callout, divider and recovery components |
+| `pkg/ui/tokens/txf_tests.blood` | Calculated contrast and semantic-separation regression tests |
+| `pkg/ui/examples/txf_quiet_precision.blood` | Runnable component showcase (drawn on a Mac; keyboard and screen reader untested) |
+| `docs/brand/EMERALD-TXF-QUIET-PRECISION.md` | Software-specific TXF variant and Quiet Precision component contract |
+| `docs/brand/TXF-COMPONENTS.md` | Component API quick reference |
 | `docs/DEVELOPMENT.md` | Architecture, changed upstream files, sync steps |
 | `docs/emerald/DECISIONS.md` | Why things are the way they are |
 | `docs/emerald/QUEUE.md` | Ordered work after Next |
@@ -40,7 +48,8 @@ Policy: THOX-REPO-001 v1.0
 ## Conventions
 
 - Naming: `Emerald` in prose, `emerald` for the command. Source files stay `.blood`
-- Commit style: `emerald: what changed`, straight to `dev`, no pull request
+- Commit style: `emerald: what changed`, straight to `main`, no pull request. `dev` stops at `5ccce0a`; do not commit there
+- Release: bump the version in `apps/emerald/main.blood` and `thox/agent`, build with `BLOOD_CPU=generic` on x86-64, tag `emerald-v<version>`. Plain `v*` tags are Blood's
 - Checks run locally. Do not add or rely on GitHub Actions
 - Test: `blood test apps/emerald/ thox/`
 - Build the agent: `blood build agent.main -o "$HOME/.blood/bin/emerald-agent"`. Check its screen in a real terminal or tmux; `pyte` lacks scroll commands and shows false gaps
@@ -55,11 +64,12 @@ Policy: THOX-REPO-001 v1.0
 
 ## Blockers and open questions
 
-- Emerald Agent has only been used by its author, on Linux, with small local models
+- Emerald Agent has only been used by its author, with small local models
 - THOX's internal Quiet Precision review files are not in this public repository. Do not add them without the owner's word
 - TXF Emerald is untested in Safari, Firefox and with a screen reader
-- No release exists. It needs binaries for each platform; only Linux x86-64 could be built here
-- macOS, Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
+- The release has no Linux arm64 or Windows programs; only the two tested platforms are included
+- Linux arm64 and Windows are untested. Whoever has the machine can run the quick start
+- The Mac programs are not signed or notarised
 - `docs/assets/ui.png` still shows the red UI. A new capture needs a Mac or a Linux desktop with Vulkan
 - TXF 5.1 is the standard; its token file still calls itself TXF 5.0, pack 0.2.0. Not a conflict, do not "fix" it
 - Open pull request #1 is ImgBot's image compression. It touches icons this work replaced; close it or let it rebase
@@ -73,8 +83,8 @@ An assignment is a request, not proof that anyone ran it.
 | Lane | Task | Inputs | Exit evidence | Stop |
 |---|---|---|---|---|
 | Claude | Port one real app with the `emerald-convert-app` skill | An app Tommy names, `docs/USER_GUIDE.md` | Commit, fixtures matched out of total | A `review` dependency has no answer |
-| Codex | Sync `dev` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
-| Hermes | Run the quick start on macOS | `docs/QUICKSTART.md` | `emerald doctor` output ending in `ready`, macOS version | The installer refuses the checksum |
+| Codex | Sync `main` with Blood upstream | `docs/DEVELOPMENT.md` sync steps | Base and head commit, `blood test apps/emerald/` output | A conflict outside the listed files |
+| Hermes | Run the quick start on Linux arm64 | `docs/QUICKSTART.md` | `emerald doctor` output ending in `ready`, system version | The installer refuses the checksum |
 | Hermes | Use Emerald Agent on one real task with a model of 14B or more | `thox/agent/README.md` | The task, the model, what it changed, and each place it misled | It asks to run something outside the folder |
 | Codex | Check the gallery in Safari and Firefox with VoiceOver | `blood run gallery.main`, `thox/txf/README.md` | Browser versions, a result per screen, a fix commit for each fault | A fix would change a TXF colour or word |
 | Muse | Draft a short post on what Emerald is | `README.md` | Draft text, not published | A claim the README does not make |
@@ -89,6 +99,8 @@ An assignment is a request, not proof that anyone ran it.
 | `blood test thox/txf/ thox/gallery/` | 23 passed, 0 failed, 0 refused |
 | `emerald new` with each template, then `check`, `lint`, `test` | All five pass |
 | Quick start step 1 in a clean home folder | `emerald doctor` prints `ready` |
+| `blood test apps/emerald/ thox/` on an Apple silicon Mac | 52 passed, 0 failed, 0 refused |
+| `blood test pkg/ui/tokens/` | 80 passed, 0 failed, 0 refused |
 | `blood build --dev blood.drive.main` | The recoloured engine builds and runs |
 
 Full results and what was not tested: `docs/emerald/VALIDATION.md`.
@@ -110,4 +122,4 @@ Three statements in the PR #2 handoff no longer hold: the `emerald` command now 
 | LICENSE, NOTICE.md | present |
 | User guide, quick start, development, screenshots | present |
 | Agent handoff | present |
-| Release | missing |
+| Release | present: `emerald-v0.1.0`, developer release |

@@ -1,6 +1,6 @@
 # Validation report
 
-Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64, 2 cores, Clang 18.
+Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64, 2 cores, Clang 18, and on a Mac with Apple silicon, macOS 27.4, Clang 21.
 
 ## Tested
 
@@ -19,6 +19,11 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | Emerald Agent with a real local model, Qwen3 4B on llama.cpp | Read files, edited two projects after approval, ran their commands and undid both edits. In one run it claimed a change it had not made, which led to the program's own count |
 | Emerald Agent with Qwen2.5 Coder 3B | Answered without calling any tool. The screen now says when that happens |
 | `emerald-agent review check` against the original Quiet Precision checker | Same result on its sample review: 1 passed, 2 pending. A changed file is caught |
+| On the Mac: install into an empty home folder, build both programs, `emerald doctor` | Ends in `ready` |
+| On the Mac: `blood test apps/emerald/ thox/` | 52 passed, 0 failed, 0 refused |
+| On the Mac: `emerald-agent ask` with Qwen2.5 14B on Ollama | Read the file and gave the right answer in 25 seconds |
+| `blood test pkg/ui/tokens/`, Linux and Mac | 80 passed, 0 failed, 0 refused |
+| Native TXF component example, drawn by Metal on the Mac in both themes | Looked at. It showed status chips below 4.5:1 in the dark theme and a window too short for its buttons; both are fixed |
 | `emerald new` for `cli`, `api`, `web`, `lib`, then `check`, `lint`, `test` | All pass |
 | `web` template built, started and used in Chrome | Page loads without script errors; the form shows the API's answer |
 | `emerald convert` on a three-file TypeScript and JavaScript sample | Plan and starter project written; the starter's test passes |
@@ -36,13 +41,15 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 
 | Not tested | Why |
 |---|---|
-| Emerald Agent on macOS or Windows, or with a hosted model | Only Linux and local models here. The review before anything is sent is covered by tests |
+| Emerald Agent's screen on macOS | Only its `ask` command was run there |
+| Emerald Agent on Windows, or with a hosted model | Only local models here. The review before anything is sent is covered by tests |
 | Emerald Agent on a large project or a long session | Only small folders were tried. The test machine produced about 3 words a second |
 | Emerald Agent with people | Nobody but its author has used it |
 | TXF Emerald in Safari and Firefox | Only Chrome here |
 | TXF Emerald with a screen reader | None here. Labels and roles are in the markup; how they sound is unknown |
 | TXF Emerald with real devices or services | The gallery uses sample data and sends nothing |
-| macOS, Linux arm64, Windows | No machine here |
+| Linux arm64, Windows | No machine here |
+| Native TXF components with a keyboard, a screen reader or reduced motion | Only still pictures were checked |
 | A real app converted from start to finish | None chosen yet. The workflow in the skill is unproven |
 | The skills with an agent other than their author | Not run |
 | The recoloured UI on screen | No GPU desktop here. Contrast is covered by tests; appearance is not |
