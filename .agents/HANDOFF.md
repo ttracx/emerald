@@ -5,7 +5,8 @@
 **Default branch:** dev  
 **Working branch:** feat/txf-agent-engineering  
 **Upstream:** anomalyco/blood  
-**Primary brand:** THOX TXF 5.0
+**Normative experience standard:** THOX TXF 5.1
+**Canonical token-pack metadata:** TXF 5.0, pack 0.2.0
 
 ## Purpose
 
@@ -64,6 +65,7 @@ Lead/integrator owns scope, shared contracts, integration, and acceptance. Speci
 ## Next actions
 
 1. Review feature branch diff and ensure upstream files were not overwritten accidentally.
+2. Validate the README task-led entry route against the plugin manifest and skill frontmatter.
 2. Validate Claude Code plugin with a compatible runtime.
 3. Add CI checks for plugin manifest and skill frontmatter.
 4. Apply TXF theme tokens to remaining Emerald-facing assets and site/editor surfaces.
