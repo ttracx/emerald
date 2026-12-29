@@ -1,0 +1,136 @@
+/// Reusable TXF 5.1 software components for Emerald.
+/// Components are task-led, semantic, quiet, and recoverable.
+namespace ui.kit
+
+@derive(Copy, Eq, Show)
+pub enum TxfButtonKind { Primary, Secondary, Quiet, Destructive }
+@derive(Copy, Eq, Show)
+pub enum TxfStatus { Neutral, Ready, Working, Blocked, Warning, Error, Info }
+@derive(Copy, Eq, Show)
+pub enum TxfCardKind { Base, Elevated, Outlined, Subtle }
+
+priv fn txf_mode(theme: ui.tokens.Theme) -> ui.tokens.txf.Mode {
+    match theme {
+        ui.tokens.Theme.Dark => ui.tokens.txf.Mode.Dark
+        ui.tokens.Theme.Light => ui.tokens.txf.Mode.Light
+    }
+}
+
+priv fn txf_status_ink(status: TxfStatus, mode: ui.tokens.txf.Mode) -> u32 {
+    match status {
+        TxfStatus.Neutral => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Neutral, mode)
+        TxfStatus.Ready => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Ready, mode)
+        TxfStatus.Working => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Working, mode)
+        TxfStatus.Blocked => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Blocked, mode)
+        TxfStatus.Warning => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Warning, mode)
+        TxfStatus.Error => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Error, mode)
+        TxfStatus.Info => ui.tokens.txf.status_ink(ui.tokens.txf.Status.Info, mode)
+    }
+}
+
+/// Verb-led action. Disabled controls render without dispatching a message.
+pub fn txf_button<Msg>(
+    mut v: ui.View<Msg>, key: str, label: str, kind: TxfButtonKind,
+    theme: ui.tokens.Theme, disabled: bool, move msg: Msg,
+) {
+    let mode = txf_mode(theme)
+    let accent = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, mode))
+    let on_brand = ui.tokens.txf.color(ui.tokens.txf.on_brand(mode))
+    let text = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Primary, mode))
+    let raised = ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Elevated, mode))
+    let danger = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode))
+    let bg = match kind {
+        TxfButtonKind.Primary => accent
+        TxfButtonKind.Secondary => raised
+        TxfButtonKind.Quiet => ui.Color.clear()
+        TxfButtonKind.Destructive => ui.Color.over_srgb(raised, danger, 0.14)
+    }
+    let fg = match kind {
+        TxfButtonKind.Primary => on_brand
+        TxfButtonKind.Secondary | TxfButtonKind.Quiet => text
+        TxfButtonKind.Destructive => danger
+    }
+    let border = match kind {
+        TxfButtonKind.Secondary => ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Border, mode)).with_alpha(0.65)
+        TxfButtonKind.Destructive => danger.with_alpha(0.45)
+        _ => ui.Color.clear()
+    }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        bg: .Some(bg), color: .Some(fg),
+        border_w: if kind is TxfButtonKind.Secondary || kind is TxfButtonKind.Destructive { 1.0 } else { 0.0 },
+        border: .Some(border), radius: 6.0, pad: ui.Insets.xy(14.0, 8.0),
+        opacity: if disabled { 0.45 } else { 1.0 }, focus_for: id,
+    })
+    if disabled {
+        let _ = move msg
+        v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 36.0 }, style: st, align: .Center }, |mut v| {
+            v.describe(ui.DISABLED, "")
+            v.text("label", label, ui.StyleId.none())
+        })
+    } else {
+        v.button_box(key, label, .Hug, .Fixed { pt: 36.0 }, st, move msg)
+    }
+}
+
+/// Text-labelled workflow state. Colour is never the sole status cue.
+pub fn txf_status_badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, status: TxfStatus, theme: ui.tokens.Theme) {
+    let mode = txf_mode(theme)
+    let ink = ui.tokens.txf.color(txf_status_ink(status, mode))
+    let st = v.style(ui.Style {
+        bg: .Some(ink.with_alpha(0.13)), border_w: 1.0,
+        border: .Some(ink.with_alpha(0.28)), radius: 4.0,
+        pad: ui.Insets.xy(7.0, 3.0),
+    })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, align: .Center, style: st }, |mut v| {
+        let text_st = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_MEDIUM), color: .Some(ink) })
+        v.text("label", label, text_st)
+    })
+}
+
+/// Quiet content surface. Elevation is reserved for genuinely raised work areas.
+pub fn txf_card<Msg>(
+    mut v: ui.View<Msg>, key: str, kind: TxfCardKind, theme: ui.tokens.Theme,
+    pad: f32, gap: f32, body: |mut ui.View<Msg>| -> (),
+) {
+    let mode = txf_mode(theme)
+    let base = ui.Style.plain().with_radius(8.0).with_corners(.Rounded).with_pad_all(pad)
+    let border = ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Border, mode))
+    let st = match kind {
+        TxfCardKind.Base => v.style(base.with_bg(ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, mode))).with_border(1.0, border.with_alpha(0.5)))
+        TxfCardKind.Elevated => v.style(base.with_bg(ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Elevated, mode))).with_border(1.0, border.with_alpha(0.6)))
+        TxfCardKind.Outlined => v.style(base.with_bg(ui.Color.clear()).with_border(1.0, border))
+        TxfCardKind.Subtle => v.style(base.with_bg(ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Elevated, mode)).with_alpha(0.55)))
+    }
+    v.col(key, ui.Box { h: .Hug, gap, style: st }) { mut v => body(mut v) }
+}
+
+/// Explicit status and next-step message; static by default, never gratuitously blinking.
+pub fn txf_callout<Msg>(
+    mut v: ui.View<Msg>, key: str, label: str, message: str, status: TxfStatus, theme: ui.tokens.Theme,
+) {
+    let mode = txf_mode(theme)
+    let ink = ui.tokens.txf.color(txf_status_ink(status, mode))
+    let surface = ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, mode))
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.over_srgb(surface, ink, 0.10)), border_w: 1.0,
+        border: .Some(ink.with_alpha(0.38)), radius: 6.0, pad: ui.Insets.xy(12.0, 10.0),
+    })
+    v.col(key, ui.Box { h: .Hug, gap: 3.0, style: st }, |mut v| {
+        let label_st = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD), color: .Some(ink) })
+        v.text("status", label, label_st)
+        let body_st = v.style(ui.Style {
+            font: ui.Font.sized(13.0, ui.FACE_REGULAR),
+            color: .Some(ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Primary, mode))),
+        })
+        v.text("message", message, body_st)
+    })
+}
+
+/// Hairline separator used only to clarify content grouping.
+pub fn txf_divider<Msg>(mut v: ui.View<Msg>, key: str, theme: ui.tokens.Theme) {
+    let mode = txf_mode(theme)
+    let line = ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Border, mode)).with_alpha(0.72)
+    let st = v.style(ui.Style.plain().with_bg(line).with_corners(.Sharp))
+    v.col(key, ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: st }, |mut v| { v.decorative() })
+}
