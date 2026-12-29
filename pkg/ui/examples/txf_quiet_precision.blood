@@ -24,6 +24,13 @@ fn draw(s: State, mut v: ui.View<Msg>) {
             v.text("workspace_detail", "Your source files are unchanged. The conversion plan is saved.", ui.StyleId.none())
             ui.kit.txf_divider(mut v, "divider", mode)
             ui.kit.txf_callout(mut v, "notice", "NEXT STEP", "Review the file inventory before translating anything.", .Info, mode)
+            ui.kit.txf_recovery(
+                mut v, "recovery", "One source file needs review",
+                "The inventory could not classify one file with confidence.",
+                "The original source tree is unchanged and the conversion plan is saved.",
+                "Inspect the skipped file, then rerun the inventory.",
+                "Review file", mode, .Some(.Review),
+            )
             v.row("actions", ui.Box { h: .Hug, gap: 8.0 }) { mut v =>
                 ui.kit.txf_button(mut v, "review", "Review inventory", .Primary, mode, false, .Review)
                 ui.kit.txf_button(mut v, "retry", "Run checks", .Secondary, mode, false, .Retry)
