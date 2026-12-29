@@ -1,0 +1,7 @@
+{
+  "name": "emerald-engineering",
+  "version": "0.1.0",
+  "description": "THOX Emerald application engineering: create new apps, convert existing systems, and coordinate agent teams using TXF standards.",
+  "author": { "name": "THOX.ai LLC" },
+  "license": "MIT"
+}
