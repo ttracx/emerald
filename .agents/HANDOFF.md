@@ -67,3 +67,13 @@ Lead/integrator owns scope, shared contracts, integration, and acceptance. Speci
 5. Design CLI rename with explicit compatibility and migration plan.
 6. Set up and verify local compiler/toolchain once workstation access is available.
 7. Keep this handoff updated with exact commits, test evidence, and blockers.
+
+## Quiet Precision Studio review
+
+- Review: docs/reviews/quiet-precision/decision.md (AUTHORED critique, source inspection only).
+- Proposed study: docs/reviews/quiet-precision/first-run-study.md (AUTHORED protocol; no participant evidence).
+- Review focus: first-run entry action, create/convert/resume routing, truthful agent state, blocked-work recovery, and durable ownership.
+- Recommendation: make /emerald the primary task-led entry point; keep Blood as the actual compiler CLI until a tested rename; use neutral TXF surfaces and Emerald green for primary action/selection rather than blanket success.
+- Team assignment state: role briefs are conceptually identified from the Quiet Precision roster; no authenticated dispatch or independent runtime contribution is claimed. Sadie retains integration/decision ownership; Harlan is the proposed integrated experience draft owner; Julian the companion/web lane; Clara the expression lane; Nora independent QA; Samuel documentation only after evidence is reviewed.
+- Verification boundary: source text was inspected on GitHub. No local runtime, visual interface, participant session, or independent QA run occurred. The workstation policy service returned unavailable/429. Do not claim a passing review or user-tested outcome.
+- Next actions: (1) inspect actual Emerald UI surfaces/screenshots; (2) prepare bounded lane briefs and dispatch through verified agent runtimes; (3) run first-use and recovery tasks; (4) revise one small reversible UI/IA slice; (5) independently verify and update this handoff with actual evidence.
