@@ -19,7 +19,10 @@ Emerald is the THOX-branded evolution of the Blood language fork. It retains the
 - Upstream AGENTS requires the Blood skill, style guide, and architecture invariants before compiler/language work.
 - Existing CLI and package identity still use blood; Emerald CLI rename is not implemented.
 - Upstream MIT license and notices must be preserved.
-- TXF 5.0 primary green is #05A451; dark accent/focus is #37C77A; light action is #047C3D.
+- Current normative experience standard is TXF 5.1 (thox-experience-fabric/standards/txf-5-specification.md, inspected SHA 8e33b6901d00abda91b85ed25c70b5762592651b).
+- Quiet Precision foundation is R02, 1 December 2026 (inspected SHA 6205a357ddee0b76ab9acb976e8f6a1ed549cd6d).
+- Canonical token pack remains metadata-labeled TXF 5.0, pack 0.2.0 (inspected SHA e9fa1158781240a3f2b6ee26d32e266a9992292a); do not confuse token-pack metadata with the normative TXF 5.1 standard.
+- Primary green is #05A451; dark accent/focus is #37C77A; light action is #047C3D.
 - Canonical TXF token source: Thox-ai/thox-nicec0re-txf/design/txf-tokens.json.
 - Canonical brand library: ttracx/thox-brand-design-system.
 
@@ -70,7 +73,7 @@ Lead/integrator owns scope, shared contracts, integration, and acceptance. Speci
 
 ## Quiet Precision Studio review
 
-- Review: docs/reviews/quiet-precision/decision.md (AUTHORED critique, source inspection only).
+- Review: docs/reviews/quiet-precision/decision.md (AUTHORED critique, source inspection only; current TXF 5.1 and R02 Quiet Precision sources pinned).
 - Proposed study: docs/reviews/quiet-precision/first-run-study.md (AUTHORED protocol; no participant evidence).
 - Review focus: first-run entry action, create/convert/resume routing, truthful agent state, blocked-work recovery, and durable ownership.
 - Recommendation: make /emerald the primary task-led entry point; keep Blood as the actual compiler CLI until a tested rename; use neutral TXF surfaces and Emerald green for primary action/selection rather than blanket success.
