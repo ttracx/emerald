@@ -134,3 +134,52 @@ pub fn txf_divider<Msg>(mut v: ui.View<Msg>, key: str, theme: ui.tokens.Theme) {
     let st = v.style(ui.Style.plain().with_bg(line).with_corners(.Sharp))
     v.col(key, ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: st }, |mut v| { v.decorative() })
 }
+
+/// Recovery panel records the failure, preserved work, and one safe next action.
+/// Keep each field factual; do not imply a retry or rollback has already succeeded.
+pub fn txf_recovery<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    what_happened: str,
+    what_is_preserved: str,
+    next_step: str,
+    action_label: str,
+    theme: ui.tokens.Theme,
+    move on_action: Option<Msg>,
+) {
+    let mode = txf_mode(theme)
+    let danger = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Danger, mode))
+    let primary = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Primary, mode))
+    let secondary = ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Secondary, mode))
+    let base = ui.tokens.txf.color(ui.tokens.txf.surface(ui.tokens.txf.Surface.Base, mode))
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.over_srgb(base, danger, 0.08)),
+        border_w: 1.0, border: .Some(danger.with_alpha(0.42)),
+        radius: 8.0, pad: ui.Insets.all(14.0),
+    })
+    let pending = move on_action
+    v.col(key, ui.Box { h: .Hug, gap: 8.0, style: st }, |mut v| {
+        let title_st = v.style(ui.Style { font: ui.Font.sized(14.0, ui.FACE_SEMIBOLD), color: .Some(danger) })
+        v.text("title", title, title_st)
+        let happened_label = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD), color: .Some(secondary) })
+        v.text("happened_label", "WHAT HAPPENED", happened_label)
+        let body = v.style(ui.Style { color: .Some(primary) })
+        v.text("happened", what_happened, body)
+        v.text("preserved_label", "WHAT IS PRESERVED", happened_label)
+        v.text("preserved", what_is_preserved, body)
+        v.text("next_label", "NEXT SAFE STEP", happened_label)
+        v.text("next", next_step, body)
+        let action = move pending
+        pending = .None
+        if action is .Some(msg) && action_label != "" {
+            let id = v.scope_id().child("recover")
+            let action_st = v.style(ui.Style {
+                bg: .Some(ui.tokens.txf.color(ui.tokens.txf.ink(ui.tokens.txf.Ink.Brand, mode))),
+                color: .Some(ui.tokens.txf.color(ui.tokens.txf.on_brand(mode))),
+                radius: 6.0, pad: ui.Insets.xy(14.0, 8.0), focus_for: id,
+            })
+            v.button_styled("recover", action_label, action_st, move msg)
+        }
+    })
+}
