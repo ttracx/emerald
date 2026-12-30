@@ -1,6 +1,6 @@
 # Agent handoff: Emerald
 
-Last verified: 2026-12-29 by Claude
+Last verified: 2026-12-30 by Claude
 Policy: THOX-REPO-001 v1.0
 
 ## Status
@@ -16,6 +16,7 @@ Policy: THOX-REPO-001 v1.0
 - Done: `emerald plant`, which plants listed bugs in copies of a package and reports each one a check lets through
 - Done: 0.2.0 developer release, tag `emerald-v0.2.0`, with `emerald plant`, after it ran on Linux x86-64 and on an Apple silicon Mac
 - Done: 0.3.0 developer release, tag `emerald-v0.3.0`: Windows x64, tested on one Windows 11 PC and inside ThoxCode there
+- Done: 0.3.0 announced at https://thox.ai/news/emerald#windows. That page's version, commands and limits live in `src/content/emerald.ts` of the website repository; change them with each release
 - Next: the first item in `docs/emerald/QUEUE.md`
 
 ## Key files

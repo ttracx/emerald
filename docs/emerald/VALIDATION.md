@@ -33,6 +33,8 @@ Emerald 0.1.0 with Blood 0.0.26, checked 2026-12-28 by Claude on Ubuntu, x86-64,
 | 0.3.0 on Windows: `new`, `doctor`, `check`, `lint`, `test`, `run`, `plant`, `handoff`, `agent` | Work, and exit codes come through. `plant` caught a bug and reported one the test cannot see |
 | Emerald Agent's folder rule on a real Windows disk | A junction out of the folder, `..\`, other drives, `.env::$DATA`, `.env.`, `.GIT\config`, `\\?\` and short names are refused; either slash and any letter case work inside |
 | Emerald Agent on Windows inside ThoxCode, Qwen2.5 14B on another computer | Answered a question, waited for approval, then changed exactly one line |
+| 0.3.0 on the same Windows PC, 2026-12-30: `doctor`, `new hello`, `test`, `run -- ada` in PowerShell | Exit 0 each; one test passed, and the program printed `hello, ada` |
+| Other names Windows opens a sample `.env` by, same PC, through `CreateFileW` | `.env.`, `.env` with a space after it, `.ENV`, `.env...` and `.env::$DATA` all returned its contents. The agent's rules refuse each; the short name `ENV~1` did not exist on that drive |
 | Engine verbs through `emerald` | Output and exit codes come from `blood` |
 | Fork colours: `pkg/ui`, `apps/bterm`, `pkg/tui`, `compiler/diag` tests | No new failures against unmodified Blood (below) |
 | Engine built from this source with `--dev` | Builds in about 3 minutes and prints the green accent |
